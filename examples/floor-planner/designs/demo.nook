@@ -1,0 +1,22 @@
+NOOK/2 "Two-room flat"
+limit 80
+room r1 hall "Hall" @ 400,0 140x700
+room r2 living "Living room" @ 0,0 400x420
+room r3 kitchen "Kitchen" @ 0,420 400x280
+room r4 bed "Bedroom" @ 540,0 340x380
+room r5 bath "Bathroom" @ 540,380 240x200
+door d1 r1:S|out +20 100
+door d2 r1:W|r2 +160 90
+door d3 r1:W|r3 +510 90
+door d4 r1:E|r4 +150 90
+door d5 r1:E|r5 +440 80
+window w1 r2:W +120 180
+window w2 r3:W +80 120
+window w3 r4:E +120 140
+item i1 r4 double_bed 90,10 turn 0
+item i2 r2 sofa 10,320 turn 0
+item i3 r3 counter 10,210 turn 0
+item i4 r3 stove 130,210 turn 0
+item i5 r5 toilet 190,10 turn 0
+item i6 r5 basin 120,10 turn 0
+next room=6 door=6 window=4 item=7

@@ -1,0 +1,36 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  floor-planner:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: examples/floor-planner/package-lock.json
+      - run: npm ci
+        working-directory: examples/floor-planner
+      - run: npm run typecheck && npm run build && npm test
+        working-directory: examples/floor-planner
+      - run: node --test "benchmark/scoring/*.test.mjs"
+      - name: Building tasks match their source
+        if: runner.os == 'Linux'
+        run: node benchmark/tasks/make.mjs && git diff --exit-code -- benchmark/tasks/building
+      - run: npx playwright install --with-deps chromium && npm run test:browser
+        if: runner.os == 'Linux'
+        working-directory: examples/floor-planner

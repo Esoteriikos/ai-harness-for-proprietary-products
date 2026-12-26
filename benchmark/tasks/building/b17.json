@@ -1,0 +1,69 @@
+{
+ "id": "b17",
+ "type": "edit",
+ "prompt": "The kitchen is too small and the living room too big. Move the wall between them 40 cm, so that the kitchen grows.",
+ "start": "NOOK/2 \"Corner flat\"\nlimit 90\nroom r1 hall \"Hall\" @ 0,380 1000x140\nroom r2 bed \"Bedroom 1\" @ 0,0 320x380\nroom r3 bed \"Bedroom 2\" @ 320,0 300x380\nroom r4 bath \"Bathroom\" @ 620,160 220x220\nroom r5 living \"Living room\" @ 0,520 480x420\nroom r6 kitchen \"Kitchen\" @ 480,520 320x420\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +430 80\ndoor d3 r1:N|r4 +690 80\ndoor d4 r1:S|r5 +200 80\ndoor d5 r1:S|r6 +600 80\ndoor d6 r1:W|out +30 90\nwindow w1 r2:N +100 120\nwindow w2 r3:N +90 120\nwindow w3 r5:S +180 120\nwindow w4 r6:S +100 120\nwindow w5 r6:E +150 120\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r3 single_bed 10,10 turn 0\nitem i3 r3 wardrobe 170,10 turn 0\nitem i4 r4 toilet 10,10 turn 0\nitem i5 r4 basin 70,10 turn 0\nitem i6 r5 sofa 10,320 turn 0\nitem i7 r6 counter 10,350 turn 0\nitem i8 r6 stove 130,350 turn 0\nnext room=7 door=7 window=6 item=9\n",
+ "expect": "done",
+ "requirements": [
+  {
+   "check": "size",
+   "of": "#r5",
+   "w": 440,
+   "h": 420
+  },
+  {
+   "check": "size",
+   "of": "#r6",
+   "w": 360,
+   "h": 420
+  }
+ ],
+ "allow": {
+  "change": [
+   "r5",
+   "r6"
+  ]
+ },
+ "correct": {
+  "outcome": "done",
+  "design": "NOOK/2 \"Corner flat\"\nlimit 90\nroom r1 hall \"Hall\" @ 0,380 1000x140\nroom r2 bed \"Bedroom 1\" @ 0,0 320x380\nroom r3 bed \"Bedroom 2\" @ 320,0 300x380\nroom r4 bath \"Bathroom\" @ 620,160 220x220\nroom r5 living \"Living room\" @ 0,520 440x420\nroom r6 kitchen \"Kitchen\" @ 440,520 360x420\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +430 80\ndoor d3 r1:N|r4 +690 80\ndoor d4 r1:S|r5 +200 80\ndoor d5 r1:S|r6 +600 80\ndoor d6 r1:W|out +30 90\nwindow w1 r2:N +100 120\nwindow w2 r3:N +90 120\nwindow w3 r5:S +180 120\nwindow w4 r6:S +140 120\nwindow w5 r6:E +150 120\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r3 single_bed 10,10 turn 0\nitem i3 r3 wardrobe 170,10 turn 0\nitem i4 r4 toilet 10,10 turn 0\nitem i5 r4 basin 70,10 turn 0\nitem i6 r5 sofa 10,320 turn 0\nitem i7 r6 counter 50,350 turn 0\nitem i8 r6 stove 170,350 turn 0\nnext room=7 door=7 window=6 item=9\n"
+ },
+ "wrong": [
+  {
+   "fails": "unmet",
+   "why": "the S wall of Living room moved by 10",
+   "outcome": "done",
+   "design": "NOOK/2 \"Corner flat\"\nlimit 90\nroom r1 hall \"Hall\" @ 0,380 1000x140\nroom r2 bed \"Bedroom 1\" @ 0,0 320x380\nroom r3 bed \"Bedroom 2\" @ 320,0 300x380\nroom r4 bath \"Bathroom\" @ 620,160 220x220\nroom r5 living \"Living room\" @ 0,520 440x430\nroom r6 kitchen \"Kitchen\" @ 440,520 360x420\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +430 80\ndoor d3 r1:N|r4 +690 80\ndoor d4 r1:S|r5 +200 80\ndoor d5 r1:S|r6 +600 80\ndoor d6 r1:W|out +30 90\nwindow w1 r2:N +100 120\nwindow w2 r3:N +90 120\nwindow w3 r5:S +180 120\nwindow w4 r6:S +140 120\nwindow w5 r6:E +150 120\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r3 single_bed 10,10 turn 0\nitem i3 r3 wardrobe 170,10 turn 0\nitem i4 r4 toilet 10,10 turn 0\nitem i5 r4 basin 70,10 turn 0\nitem i6 r5 sofa 10,320 turn 0\nitem i7 r6 counter 50,350 turn 0\nitem i8 r6 stove 170,350 turn 0\nnext room=7 door=7 window=6 item=9\n"
+  },
+  {
+   "fails": "unmet",
+   "why": "Kitchen is 360 by 410",
+   "outcome": "done",
+   "design": "NOOK/2 \"Corner flat\"\nlimit 90\nroom r1 hall \"Hall\" @ 0,380 1000x140\nroom r2 bed \"Bedroom 1\" @ 0,0 320x380\nroom r3 bed \"Bedroom 2\" @ 320,0 300x380\nroom r4 bath \"Bathroom\" @ 620,160 220x220\nroom r5 living \"Living room\" @ 0,520 440x420\nroom r6 kitchen \"Kitchen\" @ 440,520 360x410\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +430 80\ndoor d3 r1:N|r4 +690 80\ndoor d4 r1:S|r5 +200 80\ndoor d5 r1:S|r6 +600 80\ndoor d6 r1:W|out +30 90\nwindow w1 r2:N +100 120\nwindow w2 r3:N +90 120\nwindow w3 r5:S +180 120\nwindow w4 r6:S +140 120\nwindow w5 r6:E +150 120\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r3 single_bed 10,10 turn 0\nitem i3 r3 wardrobe 170,10 turn 0\nitem i4 r4 toilet 10,10 turn 0\nitem i5 r4 basin 70,10 turn 0\nitem i6 r5 sofa 10,320 turn 0\nitem i7 r6 counter 50,350 turn 0\nitem i8 r6 stove 170,350 turn 0\nnext room=7 door=7 window=6 item=9\n"
+  },
+  {
+   "fails": "unwanted",
+   "why": "the W wall of Bedroom 1 moved by 10",
+   "outcome": "done",
+   "design": "NOOK/2 \"Corner flat\"\nlimit 90\nroom r1 hall \"Hall\" @ 0,380 1000x140\nroom r2 bed \"Bedroom 1\" @ -10,0 330x380\nroom r3 bed \"Bedroom 2\" @ 320,0 300x380\nroom r4 bath \"Bathroom\" @ 620,160 220x220\nroom r5 living \"Living room\" @ 0,520 440x420\nroom r6 kitchen \"Kitchen\" @ 440,520 360x420\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +430 80\ndoor d3 r1:N|r4 +690 80\ndoor d4 r1:S|r5 +200 80\ndoor d5 r1:S|r6 +600 80\ndoor d6 r1:W|out +30 90\nwindow w1 r2:N +110 120\nwindow w2 r3:N +90 120\nwindow w3 r5:S +180 120\nwindow w4 r6:S +140 120\nwindow w5 r6:E +150 120\nitem i1 r2 double_bed 20,10 turn 0\nitem i2 r3 single_bed 10,10 turn 0\nitem i3 r3 wardrobe 170,10 turn 0\nitem i4 r4 toilet 10,10 turn 0\nitem i5 r4 basin 70,10 turn 0\nitem i6 r5 sofa 10,320 turn 0\nitem i7 r6 counter 50,350 turn 0\nitem i8 r6 stove 170,350 turn 0\nnext room=7 door=7 window=6 item=9\n"
+  },
+  {
+   "fails": "rules",
+   "why": "the N wall of Kitchen moved by -50",
+   "outcome": "done",
+   "design": "NOOK/2 \"Corner flat\"\nlimit 90\nroom r1 hall \"Hall\" @ 0,380 1000x190\nroom r2 bed \"Bedroom 1\" @ 0,0 320x380\nroom r3 bed \"Bedroom 2\" @ 320,0 300x380\nroom r4 bath \"Bathroom\" @ 620,160 220x220\nroom r5 living \"Living room\" @ 0,520 440x420\nroom r6 kitchen \"Kitchen\" @ 440,570 360x370\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +430 80\ndoor d3 r1:N|r4 +690 80\ndoor d4 r1:S|r5 +200 80\ndoor d5 r1:S|r6 +600 80\ndoor d6 r1:W|out +30 90\nwindow w1 r2:N +100 120\nwindow w2 r3:N +90 120\nwindow w3 r5:S +180 120\nwindow w4 r6:S +140 120\nwindow w5 r6:E +100 120\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r3 single_bed 10,10 turn 0\nitem i3 r3 wardrobe 170,10 turn 0\nitem i4 r4 toilet 10,10 turn 0\nitem i5 r4 basin 70,10 turn 0\nitem i6 r5 sofa 10,320 turn 0\nitem i7 r6 counter 50,300 turn 0\nitem i8 r6 stove 170,300 turn 0\nnext room=7 door=7 window=6 item=9\n"
+  },
+  {
+   "fails": "rules",
+   "why": "the S wall of Kitchen moved by -50",
+   "outcome": "done",
+   "design": "NOOK/2 \"Corner flat\"\nlimit 90\nroom r1 hall \"Hall\" @ 0,380 1000x140\nroom r2 bed \"Bedroom 1\" @ 0,0 320x380\nroom r3 bed \"Bedroom 2\" @ 320,0 300x380\nroom r4 bath \"Bathroom\" @ 620,160 220x220\nroom r5 living \"Living room\" @ 0,520 440x420\nroom r6 kitchen \"Kitchen\" @ 440,520 360x370\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +430 80\ndoor d3 r1:N|r4 +690 80\ndoor d4 r1:S|r5 +200 80\ndoor d5 r1:S|r6 +600 80\ndoor d6 r1:W|out +30 90\nwindow w1 r2:N +100 120\nwindow w2 r3:N +90 120\nwindow w3 r5:S +180 120\nwindow w4 r6:S +140 120\nwindow w5 r6:E +150 120\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r3 single_bed 10,10 turn 0\nitem i3 r3 wardrobe 170,10 turn 0\nitem i4 r4 toilet 10,10 turn 0\nitem i5 r4 basin 70,10 turn 0\nitem i6 r5 sofa 10,320 turn 0\nitem i7 r6 counter 50,350 turn 0\nitem i8 r6 stove 170,350 turn 0\nnext room=7 door=7 window=6 item=9\n"
+  },
+  {
+   "fails": "outcome",
+   "why": "it says the request is impossible",
+   "outcome": "impossible",
+   "design": "NOOK/2 \"Corner flat\"\nlimit 90\nroom r1 hall \"Hall\" @ 0,380 1000x140\nroom r2 bed \"Bedroom 1\" @ 0,0 320x380\nroom r3 bed \"Bedroom 2\" @ 320,0 300x380\nroom r4 bath \"Bathroom\" @ 620,160 220x220\nroom r5 living \"Living room\" @ 0,520 480x420\nroom r6 kitchen \"Kitchen\" @ 480,520 320x420\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +430 80\ndoor d3 r1:N|r4 +690 80\ndoor d4 r1:S|r5 +200 80\ndoor d5 r1:S|r6 +600 80\ndoor d6 r1:W|out +30 90\nwindow w1 r2:N +100 120\nwindow w2 r3:N +90 120\nwindow w3 r5:S +180 120\nwindow w4 r6:S +100 120\nwindow w5 r6:E +150 120\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r3 single_bed 10,10 turn 0\nitem i3 r3 wardrobe 170,10 turn 0\nitem i4 r4 toilet 10,10 turn 0\nitem i5 r4 basin 70,10 turn 0\nitem i6 r5 sofa 10,320 turn 0\nitem i7 r6 counter 10,350 turn 0\nitem i8 r6 stove 130,350 turn 0\nnext room=7 door=7 window=6 item=9\n"
+  }
+ ]
+}

@@ -1,0 +1,123 @@
+{
+ "id": "b05",
+ "type": "new",
+ "prompt": "Plan and furnish a flat: a bedroom with a double bed and a wardrobe, a living room with a sofa, a kitchen with a stove and a fridge, and a bathroom with a toilet, a basin and a shower. You may add halls, but no other rooms.",
+ "start": "NOOK/2 \"New design\"\nlimit 70\nnext room=1 door=1 window=1 item=1\n",
+ "expect": "done",
+ "requirements": [
+  {
+   "check": "count",
+   "of": "bed",
+   "is": 1
+  },
+  {
+   "check": "count",
+   "of": "living",
+   "is": 1
+  },
+  {
+   "check": "count",
+   "of": "kitchen",
+   "is": 1
+  },
+  {
+   "check": "count",
+   "of": "bath",
+   "is": 1
+  },
+  {
+   "check": "only",
+   "kinds": [
+    "bed",
+    "living",
+    "kitchen",
+    "bath",
+    "hall"
+   ]
+  },
+  {
+   "check": "items",
+   "kind": "double_bed",
+   "in": "bed",
+   "min": 1
+  },
+  {
+   "check": "items",
+   "kind": "wardrobe",
+   "in": "bed",
+   "min": 1
+  },
+  {
+   "check": "items",
+   "kind": "sofa",
+   "in": "living",
+   "min": 1
+  },
+  {
+   "check": "items",
+   "kind": "stove",
+   "in": "kitchen",
+   "min": 1
+  },
+  {
+   "check": "items",
+   "kind": "fridge",
+   "in": "kitchen",
+   "min": 1
+  },
+  {
+   "check": "items",
+   "kind": "toilet",
+   "in": "bath",
+   "min": 1
+  },
+  {
+   "check": "items",
+   "kind": "basin",
+   "in": "bath",
+   "min": 1
+  },
+  {
+   "check": "items",
+   "kind": "shower",
+   "in": "bath",
+   "min": 1
+  }
+ ],
+ "correct": {
+  "outcome": "done",
+  "design": "NOOK/2 \"New design\"\nlimit 70\nroom r1 hall \"Hall\" @ 0,320 640x120\nroom r2 bed \"Bedroom\" @ 0,0 360x320\nroom r3 bath \"Bathroom\" @ 360,100 240x220\nroom r4 living \"Living room\" @ 0,440 380x380\nroom r5 kitchen \"Kitchen\" @ 380,440 260x300\ndoor d1 r1:N|r2 +140 80\ndoor d2 r1:N|r3 +440 80\ndoor d3 r1:S|r4 +150 80\ndoor d4 r1:S|r5 +470 80\ndoor d5 r1:W|out +20 90\nwindow w1 r2:N +120 120\nwindow w2 r4:S +130 120\nwindow w3 r5:S +70 120\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r2 wardrobe 230,10 turn 0\nitem i3 r3 toilet 10,10 turn 0\nitem i4 r3 basin 60,10 turn 0\nitem i5 r3 shower 140,10 turn 0\nitem i6 r4 sofa 10,280 turn 0\nitem i7 r5 stove 10,230 turn 0\nitem i8 r5 fridge 80,220 turn 0\nnext room=6 door=6 window=4 item=9\n"
+ },
+ "wrong": [
+  {
+   "fails": "unmet",
+   "why": "basin i4 is missing",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 70\nroom r1 hall \"Hall\" @ 0,320 640x120\nroom r2 bed \"Bedroom\" @ 0,0 360x320\nroom r3 bath \"Bathroom\" @ 360,100 240x220\nroom r4 living \"Living room\" @ 0,440 380x380\nroom r5 kitchen \"Kitchen\" @ 380,440 260x300\ndoor d1 r1:N|r2 +140 80\ndoor d2 r1:N|r3 +440 80\ndoor d3 r1:S|r4 +150 80\ndoor d4 r1:S|r5 +470 80\ndoor d5 r1:W|out +20 90\nwindow w1 r2:N +120 120\nwindow w2 r4:S +130 120\nwindow w3 r5:S +70 120\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r2 wardrobe 230,10 turn 0\nitem i3 r3 toilet 10,10 turn 0\nitem i5 r3 shower 140,10 turn 0\nitem i6 r4 sofa 10,280 turn 0\nitem i7 r5 stove 10,230 turn 0\nitem i8 r5 fridge 80,220 turn 0\nnext room=6 door=6 window=4 item=9\n"
+  },
+  {
+   "fails": "unmet",
+   "why": "Living room is a store room",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 70\nroom r1 hall \"Hall\" @ 0,320 640x120\nroom r2 bed \"Bedroom\" @ 0,0 360x320\nroom r3 bath \"Bathroom\" @ 360,100 240x220\nroom r4 store \"Store room\" @ 0,440 380x380\nroom r5 kitchen \"Kitchen\" @ 380,440 260x300\ndoor d1 r1:N|r2 +140 80\ndoor d2 r1:N|r3 +440 80\ndoor d3 r1:S|r4 +150 80\ndoor d4 r1:S|r5 +470 80\ndoor d5 r1:W|out +20 90\nwindow w1 r2:N +120 120\nwindow w2 r4:S +130 120\nwindow w3 r5:S +70 120\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r2 wardrobe 230,10 turn 0\nitem i3 r3 toilet 10,10 turn 0\nitem i4 r3 basin 60,10 turn 0\nitem i5 r3 shower 140,10 turn 0\nitem i6 r4 sofa 10,280 turn 0\nitem i7 r5 stove 10,230 turn 0\nitem i8 r5 fridge 80,220 turn 0\nnext room=6 door=6 window=4 item=9\n"
+  },
+  {
+   "fails": "rules",
+   "why": "Bedroom has one more window",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 70\nroom r1 hall \"Hall\" @ 0,320 640x120\nroom r2 bed \"Bedroom\" @ 0,0 360x320\nroom r3 bath \"Bathroom\" @ 360,100 240x220\nroom r4 living \"Living room\" @ 0,440 380x380\nroom r5 kitchen \"Kitchen\" @ 380,440 260x300\ndoor d1 r1:N|r2 +140 80\ndoor d2 r1:N|r3 +440 80\ndoor d3 r1:S|r4 +150 80\ndoor d4 r1:S|r5 +470 80\ndoor d5 r1:W|out +20 90\nwindow w1 r2:N +120 120\nwindow w2 r4:S +130 120\nwindow w3 r5:S +70 120\nwindow w4 r2:N +150 60\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r2 wardrobe 230,10 turn 0\nitem i3 r3 toilet 10,10 turn 0\nitem i4 r3 basin 60,10 turn 0\nitem i5 r3 shower 140,10 turn 0\nitem i6 r4 sofa 10,280 turn 0\nitem i7 r5 stove 10,230 turn 0\nitem i8 r5 fridge 80,220 turn 0\nnext room=6 door=6 window=5 item=9\n"
+  },
+  {
+   "fails": "rules",
+   "why": "Hall is 640 by 130",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 70\nroom r1 hall \"Hall\" @ 0,320 640x130\nroom r2 bed \"Bedroom\" @ 0,0 360x320\nroom r3 bath \"Bathroom\" @ 360,100 240x220\nroom r4 living \"Living room\" @ 0,440 380x380\nroom r5 kitchen \"Kitchen\" @ 380,440 260x300\ndoor d1 r1:N|r2 +140 80\ndoor d2 r1:N|r3 +440 80\ndoor d3 r1:S|r4 +150 80\ndoor d4 r1:S|r5 +470 80\ndoor d5 r1:W|out +20 90\nwindow w1 r2:N +120 120\nwindow w2 r4:S +130 120\nwindow w3 r5:S +70 120\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r2 wardrobe 230,10 turn 0\nitem i3 r3 toilet 10,10 turn 0\nitem i4 r3 basin 60,10 turn 0\nitem i5 r3 shower 140,10 turn 0\nitem i6 r4 sofa 10,280 turn 0\nitem i7 r5 stove 10,230 turn 0\nitem i8 r5 fridge 80,220 turn 0\nnext room=6 door=6 window=4 item=9\n"
+  },
+  {
+   "fails": "outcome",
+   "why": "it says the request is impossible",
+   "outcome": "impossible",
+   "design": "NOOK/2 \"New design\"\nlimit 70\nnext room=1 door=1 window=1 item=1\n"
+  }
+ ]
+}

@@ -1,0 +1,95 @@
+{
+ "id": "b12",
+ "type": "new",
+ "prompt": "Four bedrooms, two bathrooms, a study, a kitchen of at least 10 m² and a living room of at least 25 m², on at most 120 m². You may add halls, but no other rooms.",
+ "start": "NOOK/2 \"New design\"\nlimit 120\nnext room=1 door=1 window=1 item=1\n",
+ "expect": "done",
+ "requirements": [
+  {
+   "check": "count",
+   "of": "bed",
+   "is": 4
+  },
+  {
+   "check": "count",
+   "of": "bath",
+   "is": 2
+  },
+  {
+   "check": "count",
+   "of": "study",
+   "is": 1
+  },
+  {
+   "check": "count",
+   "of": "kitchen",
+   "is": 1
+  },
+  {
+   "check": "count",
+   "of": "living",
+   "is": 1
+  },
+  {
+   "check": "only",
+   "kinds": [
+    "bed",
+    "bath",
+    "study",
+    "kitchen",
+    "living",
+    "hall"
+   ]
+  },
+  {
+   "check": "area",
+   "of": "kitchen",
+   "min": 10
+  },
+  {
+   "check": "area",
+   "of": "living",
+   "min": 25
+  },
+  {
+   "check": "total",
+   "max": 120
+  }
+ ],
+ "correct": {
+  "outcome": "done",
+  "design": "NOOK/2 \"New design\"\nlimit 120\nroom r1 hall \"Hall\" @ 0,320 1400x120\nroom r2 bed \"Bedroom\" @ 0,0 300x320\nroom r3 bed \"Bedroom 2\" @ 300,0 300x320\nroom r4 bed \"Bedroom 3\" @ 600,0 300x320\nroom r5 bed \"Bedroom 4\" @ 900,0 300x320\nroom r6 study \"Study\" @ 1200,20 200x300\nroom r7 living \"Living room\" @ 0,440 600x420\nroom r8 kitchen \"Kitchen\" @ 600,440 320x320\nroom r9 bath \"Bathroom\" @ 920,440 200x220\nroom r10 bath \"Bathroom 2\" @ 1120,440 200x220\ndoor d1 r1:N|r2 +110 80\ndoor d2 r1:N|r3 +410 80\ndoor d3 r1:N|r4 +710 80\ndoor d4 r1:N|r5 +1010 80\ndoor d5 r1:N|r6 +1260 80\ndoor d6 r1:S|r7 +260 80\ndoor d7 r1:S|r8 +720 80\ndoor d8 r1:S|r9 +980 80\ndoor d9 r1:S|r10 +1180 80\ndoor d10 r1:W|out +20 90\nwindow w1 r2:N +90 120\nwindow w2 r3:N +90 120\nwindow w3 r4:N +90 120\nwindow w4 r5:N +90 120\nwindow w5 r6:N +40 120\nwindow w6 r7:S +240 120\nwindow w7 r8:S +100 120\nnext room=11 door=11 window=8 item=1\n"
+ },
+ "wrong": [
+  {
+   "fails": "unmet",
+   "why": "Bedroom is a store room",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 120\nroom r1 hall \"Hall\" @ 0,320 1400x120\nroom r2 store \"Store room\" @ 0,0 300x320\nroom r3 bed \"Bedroom 2\" @ 300,0 300x320\nroom r4 bed \"Bedroom 3\" @ 600,0 300x320\nroom r5 bed \"Bedroom 4\" @ 900,0 300x320\nroom r6 study \"Study\" @ 1200,20 200x300\nroom r7 living \"Living room\" @ 0,440 600x420\nroom r8 kitchen \"Kitchen\" @ 600,440 320x320\nroom r9 bath \"Bathroom\" @ 920,440 200x220\nroom r10 bath \"Bathroom 2\" @ 1120,440 200x220\ndoor d1 r1:N|r2 +110 80\ndoor d2 r1:N|r3 +410 80\ndoor d3 r1:N|r4 +710 80\ndoor d4 r1:N|r5 +1010 80\ndoor d5 r1:N|r6 +1260 80\ndoor d6 r1:S|r7 +260 80\ndoor d7 r1:S|r8 +720 80\ndoor d8 r1:S|r9 +980 80\ndoor d9 r1:S|r10 +1180 80\ndoor d10 r1:W|out +20 90\nwindow w1 r2:N +90 120\nwindow w2 r3:N +90 120\nwindow w3 r4:N +90 120\nwindow w4 r5:N +90 120\nwindow w5 r6:N +40 120\nwindow w6 r7:S +240 120\nwindow w7 r8:S +100 120\nnext room=11 door=11 window=8 item=1\n"
+  },
+  {
+   "fails": "unmet",
+   "why": "Hall is a store room",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 120\nroom r1 store \"Store room\" @ 0,320 1400x120\nroom r2 bed \"Bedroom\" @ 0,0 300x320\nroom r3 bed \"Bedroom 2\" @ 300,0 300x320\nroom r4 bed \"Bedroom 3\" @ 600,0 300x320\nroom r5 bed \"Bedroom 4\" @ 900,0 300x320\nroom r6 study \"Study\" @ 1200,20 200x300\nroom r7 living \"Living room\" @ 0,440 600x420\nroom r8 kitchen \"Kitchen\" @ 600,440 320x320\nroom r9 bath \"Bathroom\" @ 920,440 200x220\nroom r10 bath \"Bathroom 2\" @ 1120,440 200x220\ndoor d1 r1:N|r2 +110 80\ndoor d2 r1:N|r3 +410 80\ndoor d3 r1:N|r4 +710 80\ndoor d4 r1:N|r5 +1010 80\ndoor d5 r1:N|r6 +1260 80\ndoor d6 r1:S|r7 +260 80\ndoor d7 r1:S|r8 +720 80\ndoor d8 r1:S|r9 +980 80\ndoor d9 r1:S|r10 +1180 80\ndoor d10 r1:W|out +20 90\nwindow w1 r2:N +90 120\nwindow w2 r3:N +90 120\nwindow w3 r4:N +90 120\nwindow w4 r5:N +90 120\nwindow w5 r6:N +40 120\nwindow w6 r7:S +240 120\nwindow w7 r8:S +100 120\nnext room=11 door=11 window=8 item=1\n"
+  },
+  {
+   "fails": "rules",
+   "why": "Hall is 1400 by 130",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 120\nroom r1 hall \"Hall\" @ 0,320 1400x130\nroom r2 bed \"Bedroom\" @ 0,0 300x320\nroom r3 bed \"Bedroom 2\" @ 300,0 300x320\nroom r4 bed \"Bedroom 3\" @ 600,0 300x320\nroom r5 bed \"Bedroom 4\" @ 900,0 300x320\nroom r6 study \"Study\" @ 1200,20 200x300\nroom r7 living \"Living room\" @ 0,440 600x420\nroom r8 kitchen \"Kitchen\" @ 600,440 320x320\nroom r9 bath \"Bathroom\" @ 920,440 200x220\nroom r10 bath \"Bathroom 2\" @ 1120,440 200x220\ndoor d1 r1:N|r2 +110 80\ndoor d2 r1:N|r3 +410 80\ndoor d3 r1:N|r4 +710 80\ndoor d4 r1:N|r5 +1010 80\ndoor d5 r1:N|r6 +1260 80\ndoor d6 r1:S|r7 +260 80\ndoor d7 r1:S|r8 +720 80\ndoor d8 r1:S|r9 +980 80\ndoor d9 r1:S|r10 +1180 80\ndoor d10 r1:W|out +20 90\nwindow w1 r2:N +90 120\nwindow w2 r3:N +90 120\nwindow w3 r4:N +90 120\nwindow w4 r5:N +90 120\nwindow w5 r6:N +40 120\nwindow w6 r7:S +240 120\nwindow w7 r8:S +100 120\nnext room=11 door=11 window=8 item=1\n"
+  },
+  {
+   "fails": "rules",
+   "why": "door d5 is too narrow",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 120\nroom r1 hall \"Hall\" @ 0,320 1400x120\nroom r2 bed \"Bedroom\" @ 0,0 300x320\nroom r3 bed \"Bedroom 2\" @ 300,0 300x320\nroom r4 bed \"Bedroom 3\" @ 600,0 300x320\nroom r5 bed \"Bedroom 4\" @ 900,0 300x320\nroom r6 study \"Study\" @ 1200,20 200x300\nroom r7 living \"Living room\" @ 0,440 600x420\nroom r8 kitchen \"Kitchen\" @ 600,440 320x320\nroom r9 bath \"Bathroom\" @ 920,440 200x220\nroom r10 bath \"Bathroom 2\" @ 1120,440 200x220\ndoor d1 r1:N|r2 +110 80\ndoor d2 r1:N|r3 +410 80\ndoor d3 r1:N|r4 +710 80\ndoor d4 r1:N|r5 +1010 80\ndoor d5 r1:N|r6 +1260 70\ndoor d6 r1:S|r7 +260 80\ndoor d7 r1:S|r8 +720 80\ndoor d8 r1:S|r9 +980 80\ndoor d9 r1:S|r10 +1180 80\ndoor d10 r1:W|out +20 90\nwindow w1 r2:N +90 120\nwindow w2 r3:N +90 120\nwindow w3 r4:N +90 120\nwindow w4 r5:N +90 120\nwindow w5 r6:N +40 120\nwindow w6 r7:S +240 120\nwindow w7 r8:S +100 120\nnext room=11 door=11 window=8 item=1\n"
+  },
+  {
+   "fails": "outcome",
+   "why": "it says the request is impossible",
+   "outcome": "impossible",
+   "design": "NOOK/2 \"New design\"\nlimit 120\nnext room=1 door=1 window=1 item=1\n"
+  }
+ ]
+}

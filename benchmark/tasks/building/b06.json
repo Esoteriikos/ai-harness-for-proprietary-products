@@ -1,0 +1,85 @@
+{
+ "id": "b06",
+ "type": "new",
+ "prompt": "One bedroom with its own bathroom: the only door of the bathroom goes to the bedroom. Also a living room and a kitchen. You may add halls, but no other rooms.",
+ "start": "NOOK/2 \"New design\"\nlimit 55\nnext room=1 door=1 window=1 item=1\n",
+ "expect": "done",
+ "requirements": [
+  {
+   "check": "count",
+   "of": "bed",
+   "is": 1
+  },
+  {
+   "check": "count",
+   "of": "bath",
+   "is": 1
+  },
+  {
+   "check": "count",
+   "of": "living",
+   "is": 1
+  },
+  {
+   "check": "count",
+   "of": "kitchen",
+   "is": 1
+  },
+  {
+   "check": "only",
+   "kinds": [
+    "bed",
+    "bath",
+    "living",
+    "kitchen",
+    "hall"
+   ]
+  },
+  {
+   "check": "door",
+   "a": "bath",
+   "b": "bed"
+  },
+  {
+   "check": "doors",
+   "of": "bath",
+   "is": 1
+  }
+ ],
+ "correct": {
+  "outcome": "done",
+  "design": "NOOK/2 \"New design\"\nlimit 55\nroom r1 hall \"Hall\" @ 0,320 560x120\nroom r2 bed \"Bedroom\" @ 0,0 320x320\nroom r3 bath \"Bathroom\" @ 320,80 200x240\nroom r4 living \"Living room\" @ 0,440 350x400\nroom r5 kitchen \"Kitchen\" @ 350,440 210x300\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:S|r4 +140 80\ndoor d3 r1:S|r5 +420 80\ndoor d4 r1:W|out +20 90\ndoor d5 r2:E|r3 +160 80\nwindow w1 r2:N +100 120\nwindow w2 r4:S +120 120\nwindow w3 r5:S +50 120\nnext room=6 door=6 window=4 item=1\n"
+ },
+ "wrong": [
+  {
+   "fails": "unmet",
+   "why": "Kitchen is missing",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 55\nroom r1 hall \"Hall\" @ 0,320 560x120\nroom r2 bed \"Bedroom\" @ 0,0 320x320\nroom r3 bath \"Bathroom\" @ 320,80 200x240\nroom r4 living \"Living room\" @ 0,440 350x400\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:S|r4 +140 80\ndoor d4 r1:W|out +20 90\ndoor d5 r2:E|r3 +160 80\nwindow w1 r2:N +100 120\nwindow w2 r4:S +120 120\nnext room=6 door=6 window=4 item=1\n"
+  },
+  {
+   "fails": "unmet",
+   "why": "Bathroom is missing",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 55\nroom r1 hall \"Hall\" @ 0,320 560x120\nroom r2 bed \"Bedroom\" @ 0,0 320x320\nroom r4 living \"Living room\" @ 0,440 350x400\nroom r5 kitchen \"Kitchen\" @ 350,440 210x300\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:S|r4 +140 80\ndoor d3 r1:S|r5 +420 80\ndoor d4 r1:W|out +20 90\nwindow w1 r2:N +100 120\nwindow w2 r4:S +120 120\nwindow w3 r5:S +50 120\nnext room=6 door=6 window=4 item=1\n"
+  },
+  {
+   "fails": "rules",
+   "why": "the S wall of Bathroom moved by 10",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 55\nroom r1 hall \"Hall\" @ 0,330 560x110\nroom r2 bed \"Bedroom\" @ 0,0 320x320\nroom r3 bath \"Bathroom\" @ 320,80 200x250\nroom r4 living \"Living room\" @ 0,440 350x400\nroom r5 kitchen \"Kitchen\" @ 350,440 210x300\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:S|r4 +140 80\ndoor d3 r1:S|r5 +420 80\ndoor d4 r1:W|out +10 90\ndoor d5 r2:E|r3 +160 80\nwindow w1 r2:N +100 120\nwindow w2 r4:S +120 120\nwindow w3 r5:S +50 120\nnext room=6 door=6 window=4 item=1\n"
+  },
+  {
+   "fails": "rules",
+   "why": "the S wall of Living room moved by -50",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 55\nroom r1 hall \"Hall\" @ 0,320 560x120\nroom r2 bed \"Bedroom\" @ 0,0 320x320\nroom r3 bath \"Bathroom\" @ 320,80 200x240\nroom r4 living \"Living room\" @ 0,440 350x350\nroom r5 kitchen \"Kitchen\" @ 350,440 210x300\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:S|r4 +140 80\ndoor d3 r1:S|r5 +420 80\ndoor d4 r1:W|out +20 90\ndoor d5 r2:E|r3 +160 80\nwindow w1 r2:N +100 120\nwindow w2 r4:S +120 120\nwindow w3 r5:S +50 120\nnext room=6 door=6 window=4 item=1\n"
+  },
+  {
+   "fails": "outcome",
+   "why": "it says the request is impossible",
+   "outcome": "impossible",
+   "design": "NOOK/2 \"New design\"\nlimit 55\nnext room=1 door=1 window=1 item=1\n"
+  }
+ ]
+}

@@ -1,0 +1,280 @@
+{
+ "id": "b08",
+ "type": "new",
+ "prompt": "Build the home in this sketch. Each room shows its name and its width by its height in metres. North is up. A gap with a slanted line is a door and a double line is a window. Use the names on the sketch. The limit is 60 m².",
+ "sketch": "b08.png",
+ "start": "NOOK/2 \"New design\"\nlimit 60\nnext room=1 door=1 window=1 item=1\n",
+ "expect": "done",
+ "requirements": [
+  {
+   "check": "count",
+   "of": "bed",
+   "is": 1
+  },
+  {
+   "check": "count",
+   "of": "=Living",
+   "is": 1
+  },
+  {
+   "check": "size",
+   "of": "=Living",
+   "w": 520,
+   "h": 420
+  },
+  {
+   "check": "kind",
+   "of": "=Living",
+   "kind": "living"
+  },
+  {
+   "check": "windows",
+   "of": "=Living",
+   "side": "N",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Living",
+   "side": "E",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Living",
+   "side": "S",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Living",
+   "side": "W",
+   "is": 1
+  },
+  {
+   "check": "touch",
+   "a": "=Living",
+   "b": "=Sleeping"
+  },
+  {
+   "check": "beyond",
+   "a": "=Sleeping",
+   "b": "=Living",
+   "side": "N"
+  },
+  {
+   "check": "touch",
+   "a": "=Living",
+   "b": "=Bathroom"
+  },
+  {
+   "check": "beyond",
+   "a": "=Bathroom",
+   "b": "=Living",
+   "side": "N"
+  },
+  {
+   "check": "touch",
+   "a": "=Living",
+   "b": "=Cooking"
+  },
+  {
+   "check": "beyond",
+   "a": "=Cooking",
+   "b": "=Living",
+   "side": "E"
+  },
+  {
+   "check": "count",
+   "of": "=Sleeping",
+   "is": 1
+  },
+  {
+   "check": "size",
+   "of": "=Sleeping",
+   "w": 340,
+   "h": 320
+  },
+  {
+   "check": "kind",
+   "of": "=Sleeping",
+   "kind": "bed"
+  },
+  {
+   "check": "windows",
+   "of": "=Sleeping",
+   "side": "N",
+   "is": 1
+  },
+  {
+   "check": "windows",
+   "of": "=Sleeping",
+   "side": "E",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Sleeping",
+   "side": "S",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Sleeping",
+   "side": "W",
+   "is": 0
+  },
+  {
+   "check": "touch",
+   "a": "=Sleeping",
+   "b": "=Bathroom"
+  },
+  {
+   "check": "beyond",
+   "a": "=Bathroom",
+   "b": "=Sleeping",
+   "side": "E"
+  },
+  {
+   "check": "count",
+   "of": "=Bathroom",
+   "is": 1
+  },
+  {
+   "check": "size",
+   "of": "=Bathroom",
+   "w": 180,
+   "h": 240
+  },
+  {
+   "check": "kind",
+   "of": "=Bathroom",
+   "kind": "bath"
+  },
+  {
+   "check": "windows",
+   "of": "=Bathroom",
+   "side": "N",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Bathroom",
+   "side": "E",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Bathroom",
+   "side": "S",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Bathroom",
+   "side": "W",
+   "is": 0
+  },
+  {
+   "check": "count",
+   "of": "=Cooking",
+   "is": 1
+  },
+  {
+   "check": "size",
+   "of": "=Cooking",
+   "w": 240,
+   "h": 320
+  },
+  {
+   "check": "kind",
+   "of": "=Cooking",
+   "kind": "kitchen"
+  },
+  {
+   "check": "windows",
+   "of": "=Cooking",
+   "side": "N",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Cooking",
+   "side": "E",
+   "is": 1
+  },
+  {
+   "check": "windows",
+   "of": "=Cooking",
+   "side": "S",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Cooking",
+   "side": "W",
+   "is": 0
+  },
+  {
+   "check": "door",
+   "a": "=Living",
+   "b": "=Sleeping"
+  },
+  {
+   "check": "door",
+   "a": "=Living",
+   "b": "=Bathroom"
+  },
+  {
+   "check": "door",
+   "a": "=Living",
+   "b": "=Cooking"
+  },
+  {
+   "check": "door",
+   "a": "=Living",
+   "b": "out",
+   "side": "S"
+  },
+  {
+   "check": "entrances",
+   "is": 1
+  }
+ ],
+ "correct": {
+  "outcome": "done",
+  "design": "NOOK/2 \"New design\"\nlimit 60\nroom r1 living \"Living\" @ 0,320 520x420\nroom r2 bed \"Sleeping\" @ 0,0 340x320\nroom r3 bath \"Bathroom\" @ 340,80 180x240\nroom r4 kitchen \"Cooking\" @ 520,320 240x320\ndoor d1 r1:N|r2 +130 80\ndoor d2 r1:N|r3 +390 80\ndoor d3 r1:E|r4 +120 80\ndoor d4 r1:S|out +220 90\nwindow w1 r1:W +150 120\nwindow w2 r2:N +110 120\nwindow w3 r4:E +100 120\nnext room=5 door=5 window=4 item=1\n"
+ },
+ "wrong": [
+  {
+   "fails": "unmet",
+   "why": "the W wall of Sleeping moved by -50",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 60\nroom r1 living \"Living\" @ 0,320 520x420\nroom r2 bed \"Sleeping\" @ 50,0 290x320\nroom r3 bath \"Bathroom\" @ 340,80 180x240\nroom r4 kitchen \"Cooking\" @ 520,320 240x320\ndoor d1 r1:N|r2 +130 80\ndoor d2 r1:N|r3 +390 80\ndoor d3 r1:E|r4 +120 80\ndoor d4 r1:S|out +220 90\nwindow w1 r1:W +150 120\nwindow w2 r2:N +60 120\nwindow w3 r4:E +100 120\nnext room=5 door=5 window=4 item=1\n"
+  },
+  {
+   "fails": "unmet",
+   "why": "window w2 is on side W",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 60\nroom r1 living \"Living\" @ 0,320 520x420\nroom r2 bed \"Sleeping\" @ 0,0 340x320\nroom r3 bath \"Bathroom\" @ 340,80 180x240\nroom r4 kitchen \"Cooking\" @ 520,320 240x320\ndoor d1 r1:N|r2 +130 80\ndoor d2 r1:N|r3 +390 80\ndoor d3 r1:E|r4 +120 80\ndoor d4 r1:S|out +220 90\nwindow w1 r1:W +150 120\nwindow w3 r4:E +100 120\nwindow w4 r2:W +100 120\nnext room=5 door=5 window=5 item=1\n"
+  },
+  {
+   "fails": "rules",
+   "why": "Sleeping is 340 by 370",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 60\nroom r1 living \"Living\" @ 0,320 520x420\nroom r2 bed \"Sleeping\" @ 0,0 340x370\nroom r3 bath \"Bathroom\" @ 340,80 180x240\nroom r4 kitchen \"Cooking\" @ 520,320 240x320\ndoor d1 r1:N|r2 +130 80\ndoor d2 r1:N|r3 +390 80\ndoor d3 r1:E|r4 +120 80\ndoor d4 r1:S|out +220 90\nwindow w1 r1:W +150 120\nwindow w2 r2:N +110 120\nwindow w3 r4:E +100 120\nnext room=5 door=5 window=4 item=1\n"
+  },
+  {
+   "fails": "rules",
+   "why": "Sleeping is 350 by 320",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 60\nroom r1 living \"Living\" @ 0,320 520x420\nroom r2 bed \"Sleeping\" @ 0,0 350x320\nroom r3 bath \"Bathroom\" @ 340,80 180x240\nroom r4 kitchen \"Cooking\" @ 520,320 240x320\ndoor d1 r1:N|r2 +130 80\ndoor d2 r1:N|r3 +390 80\ndoor d3 r1:E|r4 +120 80\ndoor d4 r1:S|out +220 90\nwindow w1 r1:W +150 120\nwindow w2 r2:N +110 120\nwindow w3 r4:E +100 120\nnext room=5 door=5 window=4 item=1\n"
+  },
+  {
+   "fails": "outcome",
+   "why": "it says the request is impossible",
+   "outcome": "impossible",
+   "design": "NOOK/2 \"New design\"\nlimit 60\nnext room=1 door=1 window=1 item=1\n"
+  }
+ ]
+}

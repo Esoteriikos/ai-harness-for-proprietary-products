@@ -1,0 +1,89 @@
+{
+ "id": "b10",
+ "type": "new",
+ "prompt": "Two bedrooms of exactly the same area, a store room, a kitchen, a bathroom and a living room that is the largest room of all. You may add halls, but no other rooms.",
+ "start": "NOOK/2 \"New design\"\nlimit 90\nnext room=1 door=1 window=1 item=1\n",
+ "expect": "done",
+ "requirements": [
+  {
+   "check": "count",
+   "of": "bed",
+   "is": 2
+  },
+  {
+   "check": "count",
+   "of": "store",
+   "is": 1
+  },
+  {
+   "check": "count",
+   "of": "kitchen",
+   "is": 1
+  },
+  {
+   "check": "count",
+   "of": "bath",
+   "is": 1
+  },
+  {
+   "check": "count",
+   "of": "living",
+   "is": 1
+  },
+  {
+   "check": "only",
+   "kinds": [
+    "bed",
+    "store",
+    "kitchen",
+    "bath",
+    "living",
+    "hall"
+   ]
+  },
+  {
+   "check": "same_size",
+   "of": "bed"
+  },
+  {
+   "check": "largest",
+   "of": "living"
+  }
+ ],
+ "correct": {
+  "outcome": "done",
+  "design": "NOOK/2 \"New design\"\nlimit 90\nroom r1 hall \"Hall\" @ 0,320 900x120\nroom r2 bed \"Bedroom\" @ 0,0 320x320\nroom r3 bed \"Bedroom 2\" @ 320,0 320x320\nroom r4 store \"Store room\" @ 640,170 150x150\nroom r5 living \"Living room\" @ 0,440 480x400\nroom r6 kitchen \"Kitchen\" @ 480,440 240x300\nroom r7 bath \"Bathroom\" @ 720,440 180x240\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +440 80\ndoor d3 r1:N|r4 +680 80\ndoor d4 r1:S|r5 +200 80\ndoor d5 r1:S|r6 +560 80\ndoor d6 r1:S|r7 +770 80\ndoor d7 r1:W|out +20 90\nwindow w1 r2:N +100 120\nwindow w2 r3:N +100 120\nwindow w3 r5:S +180 120\nwindow w4 r6:S +60 120\nnext room=8 door=8 window=5 item=1\n"
+ },
+ "wrong": [
+  {
+   "fails": "unmet",
+   "why": "Hall is a store room",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 90\nroom r1 store \"Store room\" @ 0,320 900x120\nroom r2 bed \"Bedroom\" @ 0,0 320x320\nroom r3 bed \"Bedroom 2\" @ 320,0 320x320\nroom r4 store \"Store room\" @ 640,170 150x150\nroom r5 living \"Living room\" @ 0,440 480x400\nroom r6 kitchen \"Kitchen\" @ 480,440 240x300\nroom r7 bath \"Bathroom\" @ 720,440 180x240\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +440 80\ndoor d3 r1:N|r4 +680 80\ndoor d4 r1:S|r5 +200 80\ndoor d5 r1:S|r6 +560 80\ndoor d6 r1:S|r7 +770 80\ndoor d7 r1:W|out +20 90\nwindow w1 r2:N +100 120\nwindow w2 r3:N +100 120\nwindow w3 r5:S +180 120\nwindow w4 r6:S +60 120\nnext room=8 door=8 window=5 item=1\n"
+  },
+  {
+   "fails": "unmet",
+   "why": "Bathroom is missing",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 90\nroom r1 hall \"Hall\" @ 0,320 900x120\nroom r2 bed \"Bedroom\" @ 0,0 320x320\nroom r3 bed \"Bedroom 2\" @ 320,0 320x320\nroom r4 store \"Store room\" @ 640,170 150x150\nroom r5 living \"Living room\" @ 0,440 480x400\nroom r6 kitchen \"Kitchen\" @ 480,440 240x300\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +440 80\ndoor d3 r1:N|r4 +680 80\ndoor d4 r1:S|r5 +200 80\ndoor d5 r1:S|r6 +560 80\ndoor d7 r1:W|out +20 90\nwindow w1 r2:N +100 120\nwindow w2 r3:N +100 120\nwindow w3 r5:S +180 120\nwindow w4 r6:S +60 120\nnext room=8 door=8 window=5 item=1\n"
+  },
+  {
+   "fails": "rules",
+   "why": "the W wall of Bathroom moved by -50",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 90\nroom r1 hall \"Hall\" @ 0,320 900x120\nroom r2 bed \"Bedroom\" @ 0,0 320x320\nroom r3 bed \"Bedroom 2\" @ 320,0 320x320\nroom r4 store \"Store room\" @ 640,170 150x150\nroom r5 living \"Living room\" @ 0,440 480x400\nroom r6 kitchen \"Kitchen\" @ 480,440 290x300\nroom r7 bath \"Bathroom\" @ 770,440 130x240\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +440 80\ndoor d3 r1:N|r4 +680 80\ndoor d4 r1:S|r5 +200 80\ndoor d5 r1:S|r6 +560 80\ndoor d6 r1:S|r7 +770 80\ndoor d7 r1:W|out +20 90\nwindow w1 r2:N +100 120\nwindow w2 r3:N +100 120\nwindow w3 r5:S +180 120\nwindow w4 r6:S +60 120\nnext room=8 door=8 window=5 item=1\n"
+  },
+  {
+   "fails": "rules",
+   "why": "Living room is 490 by 400",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 90\nroom r1 hall \"Hall\" @ 0,320 900x120\nroom r2 bed \"Bedroom\" @ 0,0 320x320\nroom r3 bed \"Bedroom 2\" @ 320,0 320x320\nroom r4 store \"Store room\" @ 640,170 150x150\nroom r5 living \"Living room\" @ 0,440 490x400\nroom r6 kitchen \"Kitchen\" @ 480,440 240x300\nroom r7 bath \"Bathroom\" @ 720,440 180x240\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +440 80\ndoor d3 r1:N|r4 +680 80\ndoor d4 r1:S|r5 +200 80\ndoor d5 r1:S|r6 +560 80\ndoor d6 r1:S|r7 +770 80\ndoor d7 r1:W|out +20 90\nwindow w1 r2:N +100 120\nwindow w2 r3:N +100 120\nwindow w3 r5:S +180 120\nwindow w4 r6:S +60 120\nnext room=8 door=8 window=5 item=1\n"
+  },
+  {
+   "fails": "outcome",
+   "why": "it says the request is impossible",
+   "outcome": "impossible",
+   "design": "NOOK/2 \"New design\"\nlimit 90\nnext room=1 door=1 window=1 item=1\n"
+  }
+ ]
+}

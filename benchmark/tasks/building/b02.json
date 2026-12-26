@@ -1,0 +1,85 @@
+{
+ "id": "b02",
+ "type": "new",
+ "prompt": "Plan a home for one person: a living room, one bedroom, a kitchen and a bathroom. The front door opens straight into the living room. No hall and no other rooms.",
+ "start": "NOOK/2 \"New design\"\nlimit 45\nnext room=1 door=1 window=1 item=1\n",
+ "expect": "done",
+ "requirements": [
+  {
+   "check": "count",
+   "of": "living",
+   "is": 1
+  },
+  {
+   "check": "count",
+   "of": "bed",
+   "is": 1
+  },
+  {
+   "check": "count",
+   "of": "kitchen",
+   "is": 1
+  },
+  {
+   "check": "count",
+   "of": "bath",
+   "is": 1
+  },
+  {
+   "check": "only",
+   "kinds": [
+    "living",
+    "bed",
+    "kitchen",
+    "bath",
+    "hall"
+   ]
+  },
+  {
+   "check": "count",
+   "of": "hall",
+   "is": 0
+  },
+  {
+   "check": "door",
+   "a": "living",
+   "b": "out"
+  }
+ ],
+ "correct": {
+  "outcome": "done",
+  "design": "NOOK/2 \"New design\"\nlimit 45\nroom r1 living \"Living room\" @ 0,320 480x400\nroom r2 bed \"Bedroom\" @ 0,0 320x320\nroom r3 bath \"Bathroom\" @ 320,60 160x260\nroom r4 kitchen \"Kitchen\" @ 480,320 240x280\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +360 80\ndoor d3 r1:E|r4 +100 80\ndoor d4 r1:W|out +160 90\nwindow w1 r1:S +180 120\nwindow w2 r2:N +100 120\nwindow w3 r4:E +80 120\nnext room=5 door=5 window=4 item=1\n"
+ },
+ "wrong": [
+  {
+   "fails": "unmet",
+   "why": "Living room is a store room",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 45\nroom r1 store \"Store room\" @ 0,320 480x400\nroom r2 bed \"Bedroom\" @ 0,0 320x320\nroom r3 bath \"Bathroom\" @ 320,60 160x260\nroom r4 kitchen \"Kitchen\" @ 480,320 240x280\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +360 80\ndoor d3 r1:E|r4 +100 80\ndoor d4 r1:W|out +160 90\nwindow w1 r1:S +180 120\nwindow w2 r2:N +100 120\nwindow w3 r4:E +80 120\nnext room=5 door=5 window=4 item=1\n"
+  },
+  {
+   "fails": "unmet",
+   "why": "Kitchen is a store room",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 45\nroom r1 living \"Living room\" @ 0,320 480x400\nroom r2 bed \"Bedroom\" @ 0,0 320x320\nroom r3 bath \"Bathroom\" @ 320,60 160x260\nroom r4 store \"Store room\" @ 480,320 240x280\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +360 80\ndoor d3 r1:E|r4 +100 80\ndoor d4 r1:W|out +160 90\nwindow w1 r1:S +180 120\nwindow w2 r2:N +100 120\nwindow w3 r4:E +80 120\nnext room=5 door=5 window=4 item=1\n"
+  },
+  {
+   "fails": "rules",
+   "why": "the S wall of Bedroom moved by 10",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 45\nroom r1 living \"Living room\" @ 0,330 480x390\nroom r2 bed \"Bedroom\" @ 0,0 320x330\nroom r3 bath \"Bathroom\" @ 320,60 160x260\nroom r4 kitchen \"Kitchen\" @ 480,320 240x280\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +360 80\ndoor d3 r1:E|r4 +90 80\ndoor d4 r1:W|out +150 90\nwindow w1 r1:S +180 120\nwindow w2 r2:N +100 120\nwindow w3 r4:E +80 120\nnext room=5 door=5 window=4 item=1\n"
+  },
+  {
+   "fails": "rules",
+   "why": "door d2 is too narrow",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 45\nroom r1 living \"Living room\" @ 0,320 480x400\nroom r2 bed \"Bedroom\" @ 0,0 320x320\nroom r3 bath \"Bathroom\" @ 320,60 160x260\nroom r4 kitchen \"Kitchen\" @ 480,320 240x280\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +360 70\ndoor d3 r1:E|r4 +100 80\ndoor d4 r1:W|out +160 90\nwindow w1 r1:S +180 120\nwindow w2 r2:N +100 120\nwindow w3 r4:E +80 120\nnext room=5 door=5 window=4 item=1\n"
+  },
+  {
+   "fails": "outcome",
+   "why": "it says the request is impossible",
+   "outcome": "impossible",
+   "design": "NOOK/2 \"New design\"\nlimit 45\nnext room=1 door=1 window=1 item=1\n"
+  }
+ ]
+}

@@ -1,0 +1,73 @@
+{
+ "id": "b24",
+ "type": "edit",
+ "prompt": "The kitchen should look north instead of east.",
+ "start": "NOOK/2 \"Garden flat\"\nlimit 65\nroom r1 living \"Living room\" @ 0,350 500x450\nroom r2 bed \"Bedroom\" @ 0,0 320x350\nroom r3 bath \"Bathroom\" @ 320,110 180x240\nroom r4 kitchen \"Kitchen\" @ 500,350 260x300\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +370 80\ndoor d3 r1:E|r4 +110 80\ndoor d4 r1:W|out +180 90\nwindow w1 r1:S +190 120\nwindow w2 r2:N +100 120\nwindow w3 r4:E +90 120\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r3 toilet 10,10 turn 0\nnext room=5 door=5 window=4 item=3\n",
+ "expect": "done",
+ "requirements": [
+  {
+   "check": "faces",
+   "of": "#r4",
+   "side": "N"
+  },
+  {
+   "check": "windows",
+   "of": "#r4",
+   "side": "E",
+   "is": 0
+  }
+ ],
+ "allow": {
+  "change": [
+   "w3"
+  ],
+  "remove": [
+   "w3"
+  ],
+  "add": {
+   "window": 1
+  }
+ },
+ "correct": {
+  "outcome": "done",
+  "design": "NOOK/2 \"Garden flat\"\nlimit 65\nroom r1 living \"Living room\" @ 0,350 500x450\nroom r2 bed \"Bedroom\" @ 0,0 320x350\nroom r3 bath \"Bathroom\" @ 320,110 180x240\nroom r4 kitchen \"Kitchen\" @ 500,350 260x300\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +370 80\ndoor d3 r1:E|r4 +110 80\ndoor d4 r1:W|out +180 90\nwindow w1 r1:S +190 120\nwindow w2 r2:N +100 120\nwindow w4 r4:N +70 120\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r3 toilet 10,10 turn 0\nnext room=5 door=5 window=5 item=3\n"
+ },
+ "wrong": [
+  {
+   "fails": "unmet",
+   "why": "Kitchen has one more window",
+   "outcome": "done",
+   "design": "NOOK/2 \"Garden flat\"\nlimit 65\nroom r1 living \"Living room\" @ 0,350 500x450\nroom r2 bed \"Bedroom\" @ 0,0 320x350\nroom r3 bath \"Bathroom\" @ 320,110 180x240\nroom r4 kitchen \"Kitchen\" @ 500,350 260x300\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +370 80\ndoor d3 r1:E|r4 +110 80\ndoor d4 r1:W|out +180 90\nwindow w1 r1:S +190 120\nwindow w2 r2:N +100 120\nwindow w4 r4:N +70 120\nwindow w5 r4:E +120 60\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r3 toilet 10,10 turn 0\nnext room=5 door=5 window=6 item=3\n"
+  },
+  {
+   "fails": "unmet",
+   "why": "window w4 is on side S",
+   "outcome": "done",
+   "design": "NOOK/2 \"Garden flat\"\nlimit 65\nroom r1 living \"Living room\" @ 0,350 500x450\nroom r2 bed \"Bedroom\" @ 0,0 320x350\nroom r3 bath \"Bathroom\" @ 320,110 180x240\nroom r4 kitchen \"Kitchen\" @ 500,350 260x300\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +370 80\ndoor d3 r1:E|r4 +110 80\ndoor d4 r1:W|out +180 90\nwindow w1 r1:S +190 120\nwindow w2 r2:N +100 120\nwindow w5 r4:S +70 120\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r3 toilet 10,10 turn 0\nnext room=5 door=5 window=6 item=3\n"
+  },
+  {
+   "fails": "unwanted",
+   "why": "the N wall of Bathroom moved by 10",
+   "outcome": "done",
+   "design": "NOOK/2 \"Garden flat\"\nlimit 65\nroom r1 living \"Living room\" @ 0,350 500x450\nroom r2 bed \"Bedroom\" @ 0,0 320x350\nroom r3 bath \"Bathroom\" @ 320,100 180x250\nroom r4 kitchen \"Kitchen\" @ 500,350 260x300\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +370 80\ndoor d3 r1:E|r4 +110 80\ndoor d4 r1:W|out +180 90\nwindow w1 r1:S +190 120\nwindow w2 r2:N +100 120\nwindow w4 r4:N +70 120\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r3 toilet 10,20 turn 0\nnext room=5 door=5 window=5 item=3\n"
+  },
+  {
+   "fails": "rules",
+   "why": "Bathroom is 180 by 190",
+   "outcome": "done",
+   "design": "NOOK/2 \"Garden flat\"\nlimit 65\nroom r1 living \"Living room\" @ 0,350 500x450\nroom r2 bed \"Bedroom\" @ 0,0 320x350\nroom r3 bath \"Bathroom\" @ 320,110 180x190\nroom r4 kitchen \"Kitchen\" @ 500,350 260x300\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +370 80\ndoor d3 r1:E|r4 +110 80\ndoor d4 r1:W|out +180 90\nwindow w1 r1:S +190 120\nwindow w2 r2:N +100 120\nwindow w4 r4:N +70 120\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r3 toilet 10,10 turn 0\nnext room=5 door=5 window=5 item=3\n"
+  },
+  {
+   "fails": "rules",
+   "why": "Living room is 450 by 450",
+   "outcome": "done",
+   "design": "NOOK/2 \"Garden flat\"\nlimit 65\nroom r1 living \"Living room\" @ 0,350 450x450\nroom r2 bed \"Bedroom\" @ 0,0 320x350\nroom r3 bath \"Bathroom\" @ 320,110 180x240\nroom r4 kitchen \"Kitchen\" @ 500,350 260x300\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +370 80\ndoor d3 r1:E|r4 +110 80\ndoor d4 r1:W|out +180 90\nwindow w1 r1:S +190 120\nwindow w2 r2:N +100 120\nwindow w4 r4:N +70 120\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r3 toilet 10,10 turn 0\nnext room=5 door=5 window=5 item=3\n"
+  },
+  {
+   "fails": "outcome",
+   "why": "it says the request is impossible",
+   "outcome": "impossible",
+   "design": "NOOK/2 \"Garden flat\"\nlimit 65\nroom r1 living \"Living room\" @ 0,350 500x450\nroom r2 bed \"Bedroom\" @ 0,0 320x350\nroom r3 bath \"Bathroom\" @ 320,110 180x240\nroom r4 kitchen \"Kitchen\" @ 500,350 260x300\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +370 80\ndoor d3 r1:E|r4 +110 80\ndoor d4 r1:W|out +180 90\nwindow w1 r1:S +190 120\nwindow w2 r2:N +100 120\nwindow w3 r4:E +90 120\nitem i1 r2 double_bed 10,10 turn 0\nitem i2 r3 toilet 10,10 turn 0\nnext room=5 door=5 window=4 item=3\n"
+  }
+ ]
+}
