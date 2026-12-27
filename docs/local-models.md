@@ -41,6 +41,10 @@ Nothing leaves the machine: the harness, the product and the model all run on it
 | `limits: { minutes: 60 }` | A local model needs more time for one request |
 | `max_output_tokens` | Keep it well below the context length, because both share it |
 
+## Memory
+
+The model, the product and, for the benchmark's setup D, Docker have to fit into memory together. When they do not, nothing fails, but the model slows down many times over. On a laptop with 16 GB and no graphics card, `qwen3.5:4b` works with the harness by itself. Next to Docker, use a smaller one such as `qwen3.5:0.8b`, or run the model on another machine and put its address in `url`.
+
 A graphics card with 24 GB or more runs models of about 30 billion parameters, which handle longer tasks better than small ones.
 
 The benchmark takes the same model with `--model qwen3.5:4b --url http://127.0.0.1:11434/v1 --pictures --effort none --minutes 40 --at-once 1`.

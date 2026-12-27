@@ -298,3 +298,8 @@ def test_a_responses_answer_that_is_cut_off_runs_nothing() -> None:
     )
     reply = run(model.ask("s", TALK[:1], [], Purse(1)))
     assert reply.cut_off and not reply.message.calls and not reply.message.raw
+
+
+def test_a_private_server_may_take_long_for_one_answer() -> None:
+    assert connect(ModelChoice(use="m", url="http://x/v1"))._client.timeout == 3600
+    assert connect(ModelChoice(use="gemini"))._client.timeout != 3600

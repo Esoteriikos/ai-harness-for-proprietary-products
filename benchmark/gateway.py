@@ -24,7 +24,7 @@ from starlette.routing import Route
 
 from harness.config import ModelChoice
 from harness.errors import LimitReached, ModelError
-from harness.models import KEYS, PICTURE, URLS, Price, Purse, Usage, price_of, split
+from harness.models import HOUR, KEYS, PICTURE, URLS, Price, Purse, Usage, price_of, split
 from harness.tracing import Off, Span, usage_about
 
 UPSTREAM = {
@@ -97,7 +97,7 @@ class Gateway:
         self.meters: dict[str, Meter] = {}
         self._server: uvicorn.Server | None = None
         self._task: asyncio.Task[None] | None = None
-        self._http = httpx.AsyncClient(timeout=httpx.Timeout(600, connect=30))
+        self._http = httpx.AsyncClient(timeout=httpx.Timeout(HOUR, connect=30))
         self.address = ""
 
     async def __aenter__(self) -> Gateway:

@@ -12,6 +12,7 @@
     "@ai-sdk/openai": "^3.0.151",
     "@copilotkit/runtime": "^1.93.2",
     "ai": "^6.0.353",
+    "undici": "^6.29.2",
     "zod": "^4.6.7"
   }
 }
