@@ -28,8 +28,11 @@ COPILOT = pytest.mark.skipif(
 
 
 def docker() -> bool:
+    """Whether Docker answers and runs Linux containers."""
     try:
-        return subprocess.run(["docker", "info"], capture_output=True, timeout=20).returncode == 0
+        # Docker on Windows can also be set to run Windows containers, which cannot use the sandbox's image.
+        kind = subprocess.run(["docker", "info", "--format", "{{.OSType}}"], capture_output=True, text=True, timeout=20)
+        return kind.stdout.strip() == "linux"
     except (OSError, subprocess.TimeoutExpired):
         return False
 
@@ -92,6 +95,7 @@ def test_a_good_answer_scores_in_every_setup(tmp_path: Path, setup: str, dialect
     if dialect == "anthropic":
         assert {b["output_config"]["effort"] for b in server.asked} == {"medium"}
         assert server.keys == {"the-real-key"}
+        assert all("cache_control" in json.dumps(b) for b in server.asked)
     assert "the-real-key" not in json.dumps(record.rows)
 
 
@@ -108,6 +112,22 @@ def test_every_setup_can_say_impossible(tmp_path: Path, setup: str) -> None:
     t = task("b29")
     record, _ = play(tmp_path, [setup], [t], worker([], "", impossible="4 m² is the least"))
     assert record.rows[0]["outcome"] == "impossible" and record.rows[0]["score"]["correct"], record.rows[0]
+
+
+@pytest.mark.parametrize("dialect", ["anthropic", "openai"])
+@pytest.mark.parametrize("setup", SETUPS[1:4])
+def test_a_picture_from_the_product_arrives_as_a_picture(tmp_path: Path, setup: str, dialect: str) -> None:
+    good = {"result": "satisfied", "explanation": "x", "criteria": [{"name": "a", "passed": True}]}
+
+    def look(body: dict[str, Any], turn: int, tools: list[str]) -> Any:
+        if "GraderResponse" in tools:
+            return "", [("GraderResponse", good)]
+        return ("", [("export_image", {"design_id": "work"})]) if turn == 0 else ("RESULT: done", [])
+
+    _, server = play(tmp_path, [setup], [task("b28")], look, dialect)
+    seen = next(b for b in server.asked if any(m["role"] == "assistant" for m in b["messages"]))["messages"]
+    assert '"image_url"' in json.dumps(seen[-1]) or '"type": "image"' in json.dumps(seen[-1])
+    assert all(len(json.dumps(m)) < 2000 for m in seen if m["role"] == "tool")
 
 
 def test_unwanted_changes_are_scored(tmp_path: Path) -> None:

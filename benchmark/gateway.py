@@ -208,12 +208,16 @@ class Gateway:
             }
             if not body["output_config"]:
                 del body["output_config"]
+            # Not every library asks for prompt caching. Without it, a setup would look dearer than it has to be.
+            if '"cache_control"' not in json.dumps(body):
+                body["cache_control"] = {"type": "ephemeral"}
             # Current Claude models refuse a forced tool call, which some libraries send for structured answers.
             if (body.get("tool_choice") or {}).get("type") in ("any", "tool"):
                 body["tool_choice"] = {"type": "auto"}
             if "haiku-4-5" not in s.model:
                 body["thinking"] = {"type": "adaptive"}
         else:
+            body["messages"] = pictures_as_messages(body.get("messages", []))
             if s.choice.effort:
                 body["reasoning_effort"] = s.choice.effort
             if body.get("stream"):
@@ -224,6 +228,39 @@ def _error(status: int, text: str) -> JSONResponse:
     return JSONResponse(
         {"type": "error", "error": {"type": "limit_reached" if status == 402 else "not_found", "message": text}}, status
     )
+
+
+def pictures_as_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The chat format has no place for a picture in a tool's answer. One library sends it there all the same, and
+    another as thousands of letters. Both become a message after the tools' answers, as this harness sends it."""
+    out: list[dict[str, Any]] = []
+    waiting: list[dict[str, Any]] = []
+    for m in [*messages, {"role": ""}]:
+        if m["role"] != "tool":
+            if waiting:
+                out.append({"role": "user", "content": waiting})
+                waiting = []
+            if m["role"]:
+                out.append(m)
+            continue
+        parts = m.get("content")
+        if isinstance(parts, str) and '"image-data"' in parts[:200]:
+            with contextlib.suppress(ValueError):
+                parts = json.loads(parts)
+        if not isinstance(parts, list):
+            out.append(m)
+            continue
+        words = []
+        for p in parts:
+            if p.get("type") == "image_url":
+                waiting.append(p)
+            elif p.get("type") == "image-data":
+                kind = p.get("mediaType", "image/png")
+                waiting.append({"type": "image_url", "image_url": {"url": f"data:{kind};base64,{p['data']}"}})
+            else:
+                words.append(p.get("text") or json.dumps(p))
+        out.append({**m, "content": "\n".join(words) or "The picture follows."})
+    return out
 
 
 def _tokens(value: Any) -> int:
