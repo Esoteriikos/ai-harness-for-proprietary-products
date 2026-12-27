@@ -117,6 +117,16 @@ def test_numbered_statements_are_accepted(radio: Any) -> None:
     assert len(result.facts) == 2
 
 
+def test_queries_may_name_the_data_they_run_on(radio: Any) -> None:
+    query = [{"query": "data.after.slots[?name=='T'].length | [0]", "is": "==", "value": 30}]
+    test = (
+        "try_it",
+        {"statement": 1, "actions": [{"name": "add_slot", "input": {"name": "T", "start": 100}}], "expect": query},
+    )
+    result, _ = learn_with(radio, [[("write_statements", {"statements": GOOD[:1]})], [test], "", ""])
+    assert result.facts[0].status == "confirmed"
+
+
 def test_a_model_that_writes_nothing_usable_is_named(radio: Any) -> None:
     with pytest.raises(ModelError, match="nothing was learned"):
         learn_with(radio, ["I cannot.", "No.", "Sorry."])

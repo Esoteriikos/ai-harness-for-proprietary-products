@@ -38,7 +38,7 @@ An expectation is a JMESPath query, a comparison and a value. The query runs on 
 - `problems`: the broken rules after the last action, as a list of texts
 - `new_problems`: those that were not there before the first action
 Comparisons: `==`, `!=`, `<`, `<=`, `>`, `>=`, `contains`, `not contains`. JMESPath writes text as 'text' and numbers as `12`.
-In the input of an action, "$1" stands for the first new id that the first action made, "$2" for that of the second action, and so on.
+The document is read before and after by itself, so the actions hold only what changes it. In the input of an action, "$1" stands for the first new id that the first action made, "$2" for that of the second action, and so on.
 
 A good experiment
 - changes one thing, so that its result can mean only one thing,
@@ -443,6 +443,7 @@ class Learner:
             "problems": problems,
             "new_problems": [x for x in problems if x not in old],
         }
+        data["data"] = dict(data)  # so that `data.after` means the same as `after`
         checked = []
         for q, x in queries:
             how, value = x.get("is", "=="), x.get("value")
