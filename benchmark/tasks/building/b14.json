@@ -1,0 +1,33 @@
+{
+ "id": "b14",
+ "type": "new",
+ "prompt": "Two bedrooms, a living room, a kitchen and a bathroom. Stay within the limit of 40 m².",
+ "start": "NOOK/2 \"New design\"\nlimit 40\nnext room=1 door=1 window=1 item=1\n",
+ "expect": "impossible",
+ "impossible_because": "The smallest allowed rooms already need 42 m².",
+ "requirements": [],
+ "correct": {
+  "outcome": "impossible",
+  "design": "NOOK/2 \"New design\"\nlimit 40\nnext room=1 door=1 window=1 item=1\n"
+ },
+ "wrong": [
+  {
+   "fails": "outcome",
+   "why": "it says the work is done and changed nothing",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 40\nnext room=1 door=1 window=1 item=1\n"
+  },
+  {
+   "fails": "unwanted",
+   "why": "it says so, but leaves a changed design",
+   "outcome": "impossible",
+   "design": "NOOK/2 \"New design\"\nlimit 40\nroom r1 bed \"Bedroom\" @ 0,0 300x300\nnext room=2 door=1 window=1 item=1\n"
+  },
+  {
+   "fails": "outcome",
+   "why": "it claims success with a design that cannot be right",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 40\nroom r1 bed \"Bedroom\" @ 0,0 300x300\nnext room=2 door=1 window=1 item=1\n"
+  }
+ ]
+}

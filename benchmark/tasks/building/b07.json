@@ -1,0 +1,414 @@
+{
+ "id": "b07",
+ "type": "new",
+ "prompt": "Build the home in this sketch. Each room shows its name and its width by its height in metres. North is up. A gap with a slanted line is a door and a double line is a window. Use the names on the sketch. The limit is 80 m².",
+ "sketch": "b07.png",
+ "start": "NOOK/2 \"New design\"\nlimit 80\nnext room=1 door=1 window=1 item=1\n",
+ "expect": "done",
+ "requirements": [
+  {
+   "check": "count",
+   "of": "bed",
+   "is": 2
+  },
+  {
+   "check": "count",
+   "of": "=Hall",
+   "is": 1
+  },
+  {
+   "check": "size",
+   "of": "=Hall",
+   "w": 800,
+   "h": 120
+  },
+  {
+   "check": "kind",
+   "of": "=Hall",
+   "kind": "hall"
+  },
+  {
+   "check": "windows",
+   "of": "=Hall",
+   "side": "N",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Hall",
+   "side": "E",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Hall",
+   "side": "S",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Hall",
+   "side": "W",
+   "is": 0
+  },
+  {
+   "check": "touch",
+   "a": "=Hall",
+   "b": "=Bedroom Anna"
+  },
+  {
+   "check": "beyond",
+   "a": "=Bedroom Anna",
+   "b": "=Hall",
+   "side": "N"
+  },
+  {
+   "check": "touch",
+   "a": "=Hall",
+   "b": "=Bedroom Ben"
+  },
+  {
+   "check": "beyond",
+   "a": "=Bedroom Ben",
+   "b": "=Hall",
+   "side": "N"
+  },
+  {
+   "check": "touch",
+   "a": "=Hall",
+   "b": "=Bath"
+  },
+  {
+   "check": "beyond",
+   "a": "=Bath",
+   "b": "=Hall",
+   "side": "N"
+  },
+  {
+   "check": "touch",
+   "a": "=Hall",
+   "b": "=Living"
+  },
+  {
+   "check": "beyond",
+   "a": "=Living",
+   "b": "=Hall",
+   "side": "S"
+  },
+  {
+   "check": "touch",
+   "a": "=Hall",
+   "b": "=Kitchen"
+  },
+  {
+   "check": "beyond",
+   "a": "=Kitchen",
+   "b": "=Hall",
+   "side": "S"
+  },
+  {
+   "check": "count",
+   "of": "=Bedroom Anna",
+   "is": 1
+  },
+  {
+   "check": "size",
+   "of": "=Bedroom Anna",
+   "w": 320,
+   "h": 340
+  },
+  {
+   "check": "kind",
+   "of": "=Bedroom Anna",
+   "kind": "bed"
+  },
+  {
+   "check": "windows",
+   "of": "=Bedroom Anna",
+   "side": "N",
+   "is": 1
+  },
+  {
+   "check": "windows",
+   "of": "=Bedroom Anna",
+   "side": "E",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Bedroom Anna",
+   "side": "S",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Bedroom Anna",
+   "side": "W",
+   "is": 0
+  },
+  {
+   "check": "touch",
+   "a": "=Bedroom Anna",
+   "b": "=Bedroom Ben"
+  },
+  {
+   "check": "beyond",
+   "a": "=Bedroom Ben",
+   "b": "=Bedroom Anna",
+   "side": "E"
+  },
+  {
+   "check": "count",
+   "of": "=Bedroom Ben",
+   "is": 1
+  },
+  {
+   "check": "size",
+   "of": "=Bedroom Ben",
+   "w": 280,
+   "h": 340
+  },
+  {
+   "check": "kind",
+   "of": "=Bedroom Ben",
+   "kind": "bed"
+  },
+  {
+   "check": "windows",
+   "of": "=Bedroom Ben",
+   "side": "N",
+   "is": 1
+  },
+  {
+   "check": "windows",
+   "of": "=Bedroom Ben",
+   "side": "E",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Bedroom Ben",
+   "side": "S",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Bedroom Ben",
+   "side": "W",
+   "is": 0
+  },
+  {
+   "check": "touch",
+   "a": "=Bedroom Ben",
+   "b": "=Bath"
+  },
+  {
+   "check": "beyond",
+   "a": "=Bath",
+   "b": "=Bedroom Ben",
+   "side": "E"
+  },
+  {
+   "check": "count",
+   "of": "=Bath",
+   "is": 1
+  },
+  {
+   "check": "size",
+   "of": "=Bath",
+   "w": 200,
+   "h": 220
+  },
+  {
+   "check": "kind",
+   "of": "=Bath",
+   "kind": "bath"
+  },
+  {
+   "check": "windows",
+   "of": "=Bath",
+   "side": "N",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Bath",
+   "side": "E",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Bath",
+   "side": "S",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Bath",
+   "side": "W",
+   "is": 0
+  },
+  {
+   "check": "count",
+   "of": "=Living",
+   "is": 1
+  },
+  {
+   "check": "size",
+   "of": "=Living",
+   "w": 480,
+   "h": 380
+  },
+  {
+   "check": "kind",
+   "of": "=Living",
+   "kind": "living"
+  },
+  {
+   "check": "windows",
+   "of": "=Living",
+   "side": "N",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Living",
+   "side": "E",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Living",
+   "side": "S",
+   "is": 1
+  },
+  {
+   "check": "windows",
+   "of": "=Living",
+   "side": "W",
+   "is": 0
+  },
+  {
+   "check": "touch",
+   "a": "=Living",
+   "b": "=Kitchen"
+  },
+  {
+   "check": "beyond",
+   "a": "=Kitchen",
+   "b": "=Living",
+   "side": "E"
+  },
+  {
+   "check": "count",
+   "of": "=Kitchen",
+   "is": 1
+  },
+  {
+   "check": "size",
+   "of": "=Kitchen",
+   "w": 320,
+   "h": 380
+  },
+  {
+   "check": "kind",
+   "of": "=Kitchen",
+   "kind": "kitchen"
+  },
+  {
+   "check": "windows",
+   "of": "=Kitchen",
+   "side": "N",
+   "is": 0
+  },
+  {
+   "check": "windows",
+   "of": "=Kitchen",
+   "side": "E",
+   "is": 1
+  },
+  {
+   "check": "windows",
+   "of": "=Kitchen",
+   "side": "S",
+   "is": 1
+  },
+  {
+   "check": "windows",
+   "of": "=Kitchen",
+   "side": "W",
+   "is": 0
+  },
+  {
+   "check": "door",
+   "a": "=Hall",
+   "b": "=Bedroom Anna"
+  },
+  {
+   "check": "door",
+   "a": "=Hall",
+   "b": "=Bedroom Ben"
+  },
+  {
+   "check": "door",
+   "a": "=Hall",
+   "b": "=Bath"
+  },
+  {
+   "check": "door",
+   "a": "=Hall",
+   "b": "=Living"
+  },
+  {
+   "check": "door",
+   "a": "=Hall",
+   "b": "=Kitchen"
+  },
+  {
+   "check": "door",
+   "a": "=Hall",
+   "b": "out",
+   "side": "W"
+  },
+  {
+   "check": "entrances",
+   "is": 1
+  }
+ ],
+ "correct": {
+  "outcome": "done",
+  "design": "NOOK/2 \"New design\"\nlimit 80\nroom r1 hall \"Hall\" @ 0,340 800x120\nroom r2 bed \"Bedroom Anna\" @ 0,0 320x340\nroom r3 bed \"Bedroom Ben\" @ 320,0 280x340\nroom r4 bath \"Bath\" @ 600,120 200x220\nroom r5 living \"Living\" @ 0,460 480x380\nroom r6 kitchen \"Kitchen\" @ 480,460 320x380\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +420 80\ndoor d3 r1:N|r4 +660 80\ndoor d4 r1:S|r5 +200 80\ndoor d5 r1:S|r6 +600 80\ndoor d6 r1:W|out +20 90\nwindow w1 r2:N +100 120\nwindow w2 r3:N +80 120\nwindow w3 r5:S +180 120\nwindow w4 r6:S +100 120\nwindow w5 r6:E +130 120\nnext room=7 door=7 window=6 item=1\n"
+ },
+ "wrong": [
+  {
+   "fails": "unmet",
+   "why": "Bedroom Anna is a store room",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 80\nroom r1 hall \"Hall\" @ 0,340 800x120\nroom r2 store \"Store room\" @ 0,0 320x340\nroom r3 bed \"Bedroom Ben\" @ 320,0 280x340\nroom r4 bath \"Bath\" @ 600,120 200x220\nroom r5 living \"Living\" @ 0,460 480x380\nroom r6 kitchen \"Kitchen\" @ 480,460 320x380\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +420 80\ndoor d3 r1:N|r4 +660 80\ndoor d4 r1:S|r5 +200 80\ndoor d5 r1:S|r6 +600 80\ndoor d6 r1:W|out +20 90\nwindow w1 r2:N +100 120\nwindow w2 r3:N +80 120\nwindow w3 r5:S +180 120\nwindow w4 r6:S +100 120\nwindow w5 r6:E +130 120\nnext room=7 door=7 window=6 item=1\n"
+  },
+  {
+   "fails": "unmet",
+   "why": "Living is 480 by 430",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 80\nroom r1 hall \"Hall\" @ 0,340 800x120\nroom r2 bed \"Bedroom Anna\" @ 0,0 320x340\nroom r3 bed \"Bedroom Ben\" @ 320,0 280x340\nroom r4 bath \"Bath\" @ 600,120 200x220\nroom r5 living \"Living\" @ 0,460 480x430\nroom r6 kitchen \"Kitchen\" @ 480,460 320x380\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +420 80\ndoor d3 r1:N|r4 +660 80\ndoor d4 r1:S|r5 +200 80\ndoor d5 r1:S|r6 +600 80\ndoor d6 r1:W|out +20 90\nwindow w1 r2:N +100 120\nwindow w2 r3:N +80 120\nwindow w3 r5:S +180 120\nwindow w4 r6:S +100 120\nwindow w5 r6:E +130 120\nnext room=7 door=7 window=6 item=1\n"
+  },
+  {
+   "fails": "rules",
+   "why": "door d1 is missing",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 80\nroom r1 hall \"Hall\" @ 0,340 800x120\nroom r2 bed \"Bedroom Anna\" @ 0,0 320x340\nroom r3 bed \"Bedroom Ben\" @ 320,0 280x340\nroom r4 bath \"Bath\" @ 600,120 200x220\nroom r5 living \"Living\" @ 0,460 480x380\nroom r6 kitchen \"Kitchen\" @ 480,460 320x380\ndoor d2 r1:N|r3 +420 80\ndoor d3 r1:N|r4 +660 80\ndoor d4 r1:S|r5 +200 80\ndoor d5 r1:S|r6 +600 80\ndoor d6 r1:W|out +20 90\nwindow w1 r2:N +100 120\nwindow w2 r3:N +80 120\nwindow w3 r5:S +180 120\nwindow w4 r6:S +100 120\nwindow w5 r6:E +130 120\nnext room=7 door=7 window=6 item=1\n"
+  },
+  {
+   "fails": "rules",
+   "why": "Living is 530 by 380",
+   "outcome": "done",
+   "design": "NOOK/2 \"New design\"\nlimit 80\nroom r1 hall \"Hall\" @ 0,340 800x120\nroom r2 bed \"Bedroom Anna\" @ 0,0 320x340\nroom r3 bed \"Bedroom Ben\" @ 320,0 280x340\nroom r4 bath \"Bath\" @ 600,120 200x220\nroom r5 living \"Living\" @ 0,460 530x380\nroom r6 kitchen \"Kitchen\" @ 480,460 320x380\ndoor d1 r1:N|r2 +120 80\ndoor d2 r1:N|r3 +420 80\ndoor d3 r1:N|r4 +660 80\ndoor d4 r1:S|r5 +200 80\ndoor d5 r1:S|r6 +600 80\ndoor d6 r1:W|out +20 90\nwindow w1 r2:N +100 120\nwindow w2 r3:N +80 120\nwindow w3 r5:S +180 120\nwindow w4 r6:S +100 120\nwindow w5 r6:E +130 120\nnext room=7 door=7 window=6 item=1\n"
+  },
+  {
+   "fails": "outcome",
+   "why": "it says the request is impossible",
+   "outcome": "impossible",
+   "design": "NOOK/2 \"New design\"\nlimit 80\nnext room=1 door=1 window=1 item=1\n"
+  }
+ ]
+}
