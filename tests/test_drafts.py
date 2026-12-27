@@ -214,6 +214,14 @@ def test_a_product_that_stores_something_else_is_caught(radio: Any) -> None:
     run(go())
 
 
+def test_a_draft_can_be_made_by_saving_and_restoring(planner: Any) -> None:
+    from harness.config import DraftTools
+
+    config = planner()
+    config.product.draft = DraftTools(how="snapshot")
+    assert run(many_edits(config, random_plan, rounds=3, edits=10, seed=9)) > 5
+
+
 def test_a_draft_can_be_resumed_after_a_restart(planner: Any, tmp_path: Any) -> None:
     async def go() -> None:
         config, path = planner(), tmp_path / "work.db"

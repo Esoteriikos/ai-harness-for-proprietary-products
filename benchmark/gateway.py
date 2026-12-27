@@ -1,0 +1,270 @@
+"""One door to the AI models for every setup.
+
+Each setup gets its own address here instead of a key. All calls therefore use the same model with the same settings,
+are measured in the same way, and stop at the same limits. The real key never reaches a setup or its sandbox.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import os
+import socket
+from collections.abc import AsyncIterator
+from dataclasses import dataclass, field
+from typing import Any
+
+import httpx
+import uvicorn
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response, StreamingResponse
+from starlette.routing import Route
+
+from harness.config import ModelChoice
+from harness.errors import LimitReached, ModelError
+from harness.models import KEYS, PRICES, URLS, Price, Purse, Usage, split
+
+UPSTREAM = {
+    "anthropic": "https://api.anthropic.com",
+    "openai": "https://api.openai.com/v1",
+    **{k: v.rstrip("/") for k, v in URLS.items()},
+}
+SAMPLING = ("temperature", "top_p", "top_k", "presence_penalty", "frequency_penalty", "seed")
+
+
+@dataclass
+class Settings:
+    """What every setup shares."""
+
+    choice: ModelChoice
+    provider: str = ""
+    model: str = ""
+    price: Price = field(default_factory=lambda: Price(0, 0, 0, 0))
+    key: str = ""
+    upstream: str = ""
+
+    @classmethod
+    def of(cls, choice: ModelChoice) -> Settings:
+        provider, model = split(choice)
+        price = (
+            Price(choice.price[0], choice.price[1], choice.price[0], choice.price[0])
+            if choice.price
+            else PRICES.get(model.split("/")[-1])
+        )
+        if price is None:
+            if provider != "private":
+                raise ModelError(
+                    f"The price of `{model}` is not known.",
+                    "give it with --price IN OUT, in US dollars per million tokens",
+                )
+            price = Price(0, 0, 0, 0)
+        name = choice.key_env or KEYS.get(provider, "")
+        key = os.environ.get(name, "") if name else ""
+        if not key and provider != "private":
+            raise ModelError(f"No key for {provider}.", f"set the environment variable {name}")
+        return cls(choice, provider, model, price, key, (choice.url or UPSTREAM.get(provider, "")).rstrip("/"))
+
+    @property
+    def dialect(self) -> str:
+        return "anthropic" if self.provider == "anthropic" else "openai"
+
+
+@dataclass
+class Meter:
+    """The purse and the record of one run."""
+
+    purse: Purse
+    log: list[dict[str, Any]] = field(default_factory=list)
+    stopped: str = ""
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+class Gateway:
+    def __init__(self, settings: Settings) -> None:
+        self.settings = settings
+        self.meters: dict[str, Meter] = {}
+        self._server: uvicorn.Server | None = None
+        self._task: asyncio.Task[None] | None = None
+        self._http = httpx.AsyncClient(timeout=httpx.Timeout(600, connect=30))
+        self.address = ""
+
+    async def __aenter__(self) -> Gateway:
+        app = Starlette(routes=[Route("/{run}/{rest:path}", self._handle, methods=["POST"])])
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        self.address = f"http://127.0.0.1:{s.getsockname()[1]}"
+        self._server = uvicorn.Server(uvicorn.Config(app, log_level="error", lifespan="off"))
+        self._server.install_signal_handlers = lambda: None  # type: ignore[attr-defined]
+        self._task = asyncio.create_task(self._server.serve(sockets=[s]))
+        while not self._server.started:
+            await asyncio.sleep(0.02)
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        if self._server and self._task:
+            self._server.should_exit = True
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._task
+        await self._http.aclose()
+
+    def url(self, run: str) -> str:
+        """The base address for a client of the model's own SDK."""
+        return f"{self.address}/{run}" + ("" if self.settings.dialect == "anthropic" else "/v1")
+
+    def choice(self, run: str) -> ModelChoice:
+        """The same model for the harness's own model connection."""
+        s = self.settings
+        use = f"anthropic/{s.model}" if s.dialect == "anthropic" else s.model
+        return ModelChoice(
+            use=use,
+            url=self.url(run),
+            price=(s.price.input, s.price.output),
+            effort=s.choice.effort,
+            max_output_tokens=s.choice.max_output_tokens,
+            sees_images=s.choice.sees_images is not False,
+        )
+
+    async def _handle(self, request: Request) -> Response:
+        s, meter = self.settings, self.meters.get(request.path_params["run"])
+        path = request.path_params["rest"].removeprefix("v1/")
+        if meter is None or path not in ("messages", "chat/completions"):
+            return _error(404, "unknown address")
+        body = json.loads(await request.body())
+        self._same_settings(body)
+        size = _tokens(body)
+        # One call at a time within a run, so that two answers cannot both use the last of the money.
+        await meter.lock.acquire()
+        try:
+            try:
+                most = meter.purse.allow(s.price, size, s.choice.max_output_tokens)
+            except LimitReached as e:
+                meter.stopped = e.message
+                meter.lock.release()
+                return _error(402, e.message)
+            body["max_tokens" if s.dialect == "anthropic" or s.provider == "private" else "max_completion_tokens"] = (
+                most
+            )
+            if s.dialect == "anthropic":
+                url = f"{s.upstream}/v1/messages"
+                headers = {
+                    "x-api-key": s.key,
+                    "anthropic-version": request.headers.get("anthropic-version", "2023-06-01"),
+                }
+                if beta := request.headers.get("anthropic-beta"):
+                    headers["anthropic-beta"] = beta
+            else:
+                url, headers = f"{s.upstream}/chat/completions", {"authorization": f"Bearer {s.key or 'none'}"}
+            sent = self._http.build_request("POST", url, json=body, headers=headers)
+            answer = await self._http.send(sent, stream=True)
+        except BaseException:
+            if meter.lock.locked():
+                meter.lock.release()
+            raise
+        kind = answer.headers.get("content-type", "application/json")
+        kept = {k: v for k, v in answer.headers.items() if k in ("retry-after", "request-id")}
+        return StreamingResponse(self._pass_on(answer, meter, body, size, most), answer.status_code, kept, kind)
+
+    async def _pass_on(
+        self, answer: httpx.Response, meter: Meter, body: dict[str, Any], size: int, most: int
+    ) -> AsyncIterator[bytes]:
+        parts: list[bytes] = []
+        whole = False
+        try:
+            async for part in answer.aiter_bytes():
+                parts.append(part)
+                yield part
+            whole = True
+        finally:
+            await answer.aclose()
+            data = b"".join(parts)
+            if answer.status_code < 400:
+                usage = read_usage(data, self.settings.dialect)
+                if usage is None or not whole:  # cut off before the numbers came, so assume the most it can have cost
+                    usage = Usage(input=size, output=most)
+                meter.purse.pay(usage, usage.cost(self.settings.price))
+            else:
+                usage = Usage()
+            meter.log.append(
+                {
+                    "status": answer.status_code,
+                    "usage": usage.__dict__,
+                    "messages": len(body.get("messages", [])),
+                    "answer": data.decode(errors="replace")[-20_000:],
+                }
+            )
+            meter.lock.release()
+
+    def _same_settings(self, body: dict[str, Any]) -> None:
+        s = self.settings
+        body["model"] = s.model
+        for name in (*SAMPLING, "max_tokens", "max_completion_tokens", "reasoning_effort"):
+            body.pop(name, None)
+        if s.dialect == "anthropic":
+            body["output_config"] = {
+                **(body.get("output_config") or {}),
+                **({"effort": s.choice.effort} if s.choice.effort else {}),
+            }
+            if not body["output_config"]:
+                del body["output_config"]
+            # Current Claude models refuse a forced tool call, which some libraries send for structured answers.
+            if (body.get("tool_choice") or {}).get("type") in ("any", "tool"):
+                body["tool_choice"] = {"type": "auto"}
+            if "haiku-4-5" not in s.model:
+                body["thinking"] = {"type": "adaptive"}
+        else:
+            if s.choice.effort:
+                body["reasoning_effort"] = s.choice.effort
+            if body.get("stream"):
+                body["stream_options"] = {"include_usage": True}
+
+
+def _error(status: int, text: str) -> JSONResponse:
+    return JSONResponse(
+        {"type": "error", "error": {"type": "limit_reached" if status == 402 else "not_found", "message": text}}, status
+    )
+
+
+def _tokens(value: Any) -> int:
+    """A high estimate of a request's size: three letters to a token, and the most a picture can take."""
+    if isinstance(value, str):
+        return 2500 if len(value) > 2000 and " " not in value[:2000] else len(value) // 3 + 1
+    if isinstance(value, dict):
+        return sum(_tokens(v) + len(k) // 3 + 1 for k, v in value.items())
+    return sum(map(_tokens, value)) if isinstance(value, list) else 1
+
+
+def read_usage(data: bytes, dialect: str) -> Usage | None:
+    """The token counts in an answer, streamed or not."""
+    text = data.decode(errors="replace")
+    events: list[Any] = []
+    if text.lstrip().startswith("{"):
+        events = [json.loads(text)]
+    else:
+        for line in text.splitlines():
+            if line.startswith("data:") and line[5:].strip() != "[DONE]":
+                with contextlib.suppress(ValueError):
+                    events.append(json.loads(line[5:]))
+    seen: dict[str, int] = {}
+    for e in events:
+        for u in (
+            e.get("usage"),
+            (e.get("message") or {}).get("usage") if isinstance(e.get("message"), dict) else None,
+        ):
+            if isinstance(u, dict):
+                if details := u.get("prompt_tokens_details"):
+                    seen["cached"] = details.get("cached_tokens") or 0
+                seen |= {k: v for k, v in u.items() if isinstance(v, int)}
+    if dialect == "anthropic":
+        if "output_tokens" not in seen:
+            return None
+        return Usage(
+            seen.get("input_tokens", 0),
+            seen["output_tokens"],
+            seen.get("cache_read_input_tokens", 0),
+            seen.get("cache_creation_input_tokens", 0),
+        )
+    if "completion_tokens" not in seen:
+        return None
+    return Usage(seen.get("prompt_tokens", 0) - seen.get("cached", 0), seen["completion_tokens"], seen.get("cached", 0))

@@ -60,3 +60,23 @@ jobs:
         shell: bash
       - run: uv run pytest -n auto
       - run: uv run harness check -c examples/floor-planner/harness-smallest.yaml
+
+  setups:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            examples/floor-planner/package-lock.json
+            benchmark/rivals/copilotkit/package-lock.json
+      - run: npm ci && npm run build:core
+        working-directory: examples/floor-planner
+      - run: npm ci
+        working-directory: benchmark/rivals/copilotkit
+      - run: uv sync --locked && docker build -q -t ai-harness-sandbox:1 benchmark/sandbox
+      - run: uv run pytest -n auto tests/test_benchmark.py tests/test_locked.py -rs
