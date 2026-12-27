@@ -62,7 +62,7 @@ def play(
     setups: list[str],
     tasks: list[dict[str, Any]],
     brain: Any,
-    dialect: str = "anthropic",
+    provider: str = "anthropic",
     limit: float = 10,
     per_run: float = 1,
     tries: int = 1,
@@ -72,11 +72,11 @@ def play(
         async with StandIn(brain, **server) as s:
             settings = Settings(
                 ModelChoice(use="claude", effort="medium"),
-                "anthropic" if dialect == "anthropic" else "private",
+                provider,
                 "test-model",
                 PRICES["claude-opus-5-6"],
                 "the-real-key",
-                s.address + ("" if dialect == "anthropic" else "/v1"),
+                s.address + ("" if provider == "anthropic" else "/v1"),
             )
             record = runs.Record(place(tmp_path) / "runs.jsonl")
             await runs.Runner(record, settings, limit, per_run, 2, 2, None).run(setups, tasks, tries)
@@ -88,17 +88,20 @@ def play(
         shutil.rmtree(ROOT / "results" / "raw" / place(tmp_path).name, ignore_errors=True)
 
 
-@pytest.mark.parametrize("dialect", ["anthropic", "openai"])
+@pytest.mark.parametrize("provider", ["anthropic", "openai", "ollama"])
 @pytest.mark.parametrize("setup", SETUPS)
-def test_a_good_answer_scores_in_every_setup(tmp_path: Path, setup: str, dialect: str) -> None:
+def test_a_good_answer_scores_in_every_setup(tmp_path: Path, setup: str, provider: str) -> None:
     t = task("b28")
-    record, server = play(tmp_path, [setup], [t], worker(BACK_DOOR, t["correct"]["design"]), dialect)
+    record, server = play(tmp_path, [setup], [t], worker(BACK_DOOR, t["correct"]["design"]), provider)
     row = record.rows[0]
     assert row["broken"] is None and row["score"]["correct"], (row["broken"], row["score"], row["extra"])
     assert row["model_calls"] == len(server.asked) and row["cost"] > 0
     assert {b["model"] for b in server.asked} == {"test-model"}
     assert all("temperature" not in b for b in server.asked)
-    if dialect == "anthropic":
+    if provider == "openai":
+        assert {b["reasoning"]["effort"] for b in server.asked} == {"medium"}
+        assert all(b["max_output_tokens"] for b in server.asked)
+    if provider == "anthropic":
         assert {b["output_config"]["effort"] for b in server.asked} == {"medium"}
         assert server.keys == {"the-real-key"}
         assert all("cache_control" in json.dumps(b) for b in server.asked)
@@ -120,9 +123,9 @@ def test_every_setup_can_say_impossible(tmp_path: Path, setup: str) -> None:
     assert record.rows[0]["outcome"] == "impossible" and record.rows[0]["score"]["correct"], record.rows[0]
 
 
-@pytest.mark.parametrize("dialect", ["anthropic", "openai"])
+@pytest.mark.parametrize("provider", ["anthropic", "openai", "ollama"])
 @pytest.mark.parametrize("setup", SETUPS[1:4])
-def test_a_picture_from_the_product_arrives_as_a_picture(tmp_path: Path, setup: str, dialect: str) -> None:
+def test_a_picture_from_the_product_arrives_as_a_picture(tmp_path: Path, setup: str, provider: str) -> None:
     good = {"result": "satisfied", "explanation": "x", "criteria": [{"name": "a", "passed": True}]}
 
     def look(body: dict[str, Any], turn: int, tools: list[str]) -> Any:
@@ -130,10 +133,11 @@ def test_a_picture_from_the_product_arrives_as_a_picture(tmp_path: Path, setup: 
             return "", [("GraderResponse", good)]
         return ("", [("export_image", {"design_id": "work"})]) if turn == 0 else ("RESULT: done", [])
 
-    _, server = play(tmp_path, [setup], [task("b28")], look, dialect)
-    seen = next(b for b in server.asked if any(m["role"] == "assistant" for m in b["messages"]))["messages"]
-    assert '"image_url"' in json.dumps(seen[-1]) or '"type": "image"' in json.dumps(seen[-1])
-    assert all(len(json.dumps(m)) < 2000 for m in seen if m["role"] == "tool")
+    _, server = play(tmp_path, [setup], [task("b28")], look, provider)
+    second = next(b for b in server.asked if len(b.get("messages") or b["input"]) > 2)
+    seen = json.dumps((second.get("messages") or second["input"])[-1])
+    assert any(kind in seen for kind in ('"image_url"', '"type": "image"', '"input_image"')), seen[:300]
+    assert '"image-data' not in json.dumps(second) and "image-data" not in seen
 
 
 def test_unwanted_changes_are_scored(tmp_path: Path) -> None:
@@ -276,5 +280,28 @@ def test_usage_is_read_from_whole_and_streamed_answers() -> None:
     stream = b'data: {"type":"message_start","message":{"usage":{"input_tokens":5,"output_tokens":1,"cache_read_input_tokens":3,"cache_creation_input_tokens":2}}}\n\ndata: {"type":"message_delta","usage":{"output_tokens":7}}\n\n'
     assert read_usage(whole, "anthropic") == read_usage(stream, "anthropic") == Usage(5, 7, 3, 2)
     chat = b'data: {"choices":[]}\n\ndata: {"usage":{"prompt_tokens":9,"completion_tokens":4,"prompt_tokens_details":{"cached_tokens":6}}}\n\ndata: [DONE]\n\n'
-    assert read_usage(chat, "openai") == Usage(3, 4, 6)
-    assert read_usage(b"data: {", "openai") is None
+    assert read_usage(chat, "chat") == Usage(3, 4, 6)
+    own = b'data: {"type":"response.completed","response":{"usage":{"input_tokens":9,"output_tokens":4,"input_tokens_details":{"cached_tokens":6}}}}\n\n'
+    assert read_usage(own, "responses") == Usage(3, 4, 6)
+    assert read_usage(b"data: {", "chat") is None
+
+
+def test_every_run_can_be_traced_with_its_score(tmp_path: Path, monkeypatch: Any) -> None:
+    from harness.tracing import LangSmith
+
+    from .test_tracing import Client
+
+    client, t = Client(), task("b28")
+    monkeypatch.setattr(runs.Runner, "traces", None, raising=False)
+    original = runs.Runner.__init__
+
+    def with_traces(self: Any, *a: Any) -> None:
+        original(self, *a)
+        self.traces = LangSmith("p", client=client)
+
+    monkeypatch.setattr(runs.Runner, "__init__", with_traces)
+    record, _ = play(tmp_path, ["A"], [t], worker(BACK_DOOR, t["correct"]["design"]))
+    assert [r["run_type"] for r in client.made] == ["chain", "llm"]
+    assert client.scores == [("correct", 1.0)]
+    assert client.tokens() == record.rows[0]["usage"]["output"]
+    assert "the-real-key" not in repr(client.made) + repr(client.ended)

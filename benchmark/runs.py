@@ -22,8 +22,10 @@ from pathlib import Path
 from typing import Any
 
 from harness.config import ModelChoice
+from harness.env import load_env
 from harness.errors import HarnessError
 from harness.models import Purse
+from harness.tracing import LangSmith
 
 from . import guard
 from .gateway import Gateway, Meter, Settings
@@ -155,10 +157,11 @@ class Runner:
         at_once: int,
         knowledge: Path | None,
         options: str = "",
+        traces: LangSmith | None = None,
     ) -> None:
         self.record, self.settings, self.limit, self.per_run = record, settings, limit, per_run
         self.minutes, self.at_once, self.knowledge = minutes, at_once, knowledge
-        self.versions, self.options = versions(), options
+        self.versions, self.options, self.traces = versions(), options, traces
         self.reserved = 0.0
         self.stopped = False
 
@@ -207,6 +210,9 @@ class Runner:
         (folder / "designs" / f"{DESIGN}.nook").write_text(task["start"], encoding="utf8", newline="\n")
         meter = gateway.meters[key] = Meter(Purse(self.per_run))
         s = self.settings
+        if self.traces:
+            about = {"setup": setup, "task": task["id"], "try": n, "version": self.setup_versions[setup]}
+            meter.trace = self.traces.start(f"{setup} {task['id']}", {"prompt": task["prompt"]}, about)
         job = Job(task, folder, gateway.url(key), s.dialect, s.model, self.minutes, self.knowledge, gateway.choice(key))
         picture = sketch(task, TASKS)
         start, answer, broken = time.monotonic(), Answer("done", task["start"]), None
@@ -237,6 +243,12 @@ class Runner:
         shutil.rmtree(folder, ignore_errors=True)
         row = self._row(setup, task, n, meter, answer, broken, seconds, result)
         self.record.add(row)
+        if self.traces:
+            if result and not broken:
+                meter.trace.score("correct", float(result["correct"]))
+            said = {"outcome": answer.outcome, "score": result, "said": answer.said}
+            meter.trace.end(said, broken, {"cost": row["cost"]})
+            await asyncio.to_thread(self.traces.flush)
         return row
 
     def _row(
@@ -290,6 +302,11 @@ def model_options(args: argparse.Namespace) -> str:
     return " ".join(out)
 
 
+def langsmith(args: argparse.Namespace) -> LangSmith | None:
+    """Traces of every setup, taken at the gateway, so that all of them look alike."""
+    return LangSmith(f"benchmark-{args.name}") if args.langsmith else None
+
+
 def spending_limit(given: float | None) -> float:
     text = os.environ.get("HARNESS_SPEND_LIMIT", "")
     try:
@@ -309,7 +326,9 @@ def record_path(name: str, c: ModelChoice) -> Path:
 
 
 def add_model_options(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--model", default="claude", help="claude, openai, gemini, or provider/model-id (default: claude)")
+    p.add_argument(
+        "--model", default="claude", help="claude, openai, gemini, ollama, or provider/model-id (default: claude)"
+    )
     p.add_argument("--url", help="address of a private server that speaks the OpenAI chat format")
     p.add_argument("--key-env", help="name of the environment variable with the key")
     p.add_argument("--effort", default="medium", choices=["low", "medium", "high", "xhigh", "max"])
@@ -320,6 +339,7 @@ def add_model_options(p: argparse.ArgumentParser) -> None:
         metavar=("IN", "OUT"),
         help="US dollars per million tokens, for a model whose price is not known",
     )
+    p.add_argument("--langsmith", action="store_true", help="also send a trace of every run to LangSmith")
     p.add_argument("--max-output-tokens", type=int, default=16000)
     p.add_argument(
         "--limit", type=float, help="the most to spend in total, in US dollars, with what earlier runs cost included"
@@ -328,6 +348,7 @@ def add_model_options(p: argparse.ArgumentParser) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     guard.install()
+    load_env(ROOT)
     sys.stdout.reconfigure(encoding="utf8")  # type: ignore[union-attr]
     p = argparse.ArgumentParser(prog="benchmark.runs", description="Runs setups on tasks and records every run.")
     p.add_argument("set", choices=sorted(SETS), help="which tasks")
@@ -372,6 +393,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.at_once,
                 knowledge if needs else None,
                 model_options(args),
+                langsmith(args),
             ).run(setups, tasks, args.tries)
         )
         print(

@@ -48,9 +48,9 @@ Going back is visible. The model is told that its repair broke more than it fixe
 
 ### Models
 
-A conversation is stored in the harness's own form. The provider's form of an answer is kept beside it and used only when the same model reads it again. Two official SDKs cover Anthropic, OpenAI, Gemini, OpenRouter and any private server with the OpenAI chat format.
+A conversation is stored in the harness's own form. The provider's form of an answer is kept beside it and used only when the same model reads it again. Two official SDKs cover Anthropic, OpenAI, Gemini, OpenRouter, Ollama's hosted models and any private server with the OpenAI chat format. OpenAI itself is reached through its Responses format, because some of its models accept tools together with a reasoning effort only there.
 
-*Rejected: a library that covers every provider.* The one tried took 50 seconds for its first import on the development machine and had no price for the current Claude models. The adapters here are two small classes.
+*Rejected: a library that covers every provider.* The one tried took 50 seconds for its first import on the development machine and had no price for the current Claude models. The adapters here are three small classes.
 
 ### One config for unrelated products
 

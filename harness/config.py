@@ -23,6 +23,9 @@ class ModelChoice(Part):
 
     use: str = ""
     url: str | None = Field(None, description="Base address of a server that speaks the OpenAI chat format")
+    format: Literal["chat", "responses"] | None = Field(
+        None, description="Which of OpenAI's two formats a server speaks"
+    )
     key_env: str | None = Field(None, description="Name of the environment variable that holds the key")
     effort: Literal["low", "medium", "high", "xhigh", "max"] | None = None
     max_output_tokens: Annotated[int, Field(ge=256)] = 16000
@@ -116,6 +119,12 @@ class Knowledge(Part):
     minutes: Annotated[float, Field(gt=0)] = 30
 
 
+class Observe(Part):
+    langsmith: bool = Field(False, description="Send a trace of every request to LangSmith")
+    project: str = "harness"
+    content: bool = Field(True, description="false sends only sizes, tokens, cost and times")
+
+
 class Limits(Part):
     per_request: Annotated[float, Field(gt=0, description="US dollars")] = 1.0
     minutes: Annotated[float, Field(gt=0)] = 15
@@ -129,6 +138,7 @@ class Config(Part):
     work: Work = Work()
     knowledge: Knowledge = Knowledge()
     limits: Limits = Limits()
+    observe: Observe = Observe()
     _folder: Path = PrivateAttr(default=Path("."))
 
     @field_validator("model", mode="before")

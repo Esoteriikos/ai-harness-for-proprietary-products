@@ -14,7 +14,7 @@ cd benchmark/rivals/copilotkit && npm ci && cd ../../..
 
 ## The steps
 
-Set the key in your own terminal, for example `$env:ANTHROPIC_API_KEY = "..."` in PowerShell or `export ANTHROPIC_API_KEY=...` in a Unix shell.
+Put the key in a `.env` file in the project folder, as in `.env.example`. Git ignores that file. Setting it in the terminal works too.
 
 | Step | Command | Writes |
 |---|---|---|
@@ -25,7 +25,7 @@ Set the key in your own terminal, for example `$env:ANTHROPIC_API_KEY = "..."` i
 | 5. Setup E without learning | `uv run python -m benchmark.runs building --setups E-learning --limit N` | the same record |
 | 6. Final report | `uv run python -m benchmark.report results/building-claude` | `report.md` |
 
-`--model openai`, `--model gemini` or `--model provider/model-id` choose another model, and `--effort` how much it thinks. Results are kept apart by model.
+`--model openai`, `--model gemini`, `--model ollama` or `--model provider/model-id` choose another model, and `--effort` how much it thinks. Results are kept apart by model.
 
 ## The spending limit
 
@@ -46,6 +46,10 @@ How each setup is configured, and what was done to keep the rivals strong, is in
 ## Parts of the harness, one at a time
 
 `--setups E,E-learning,E-plan,E-picture,E-best,E-repair` runs the harness without one part. Each is a change to its config.
+
+## Traces in LangSmith
+
+`--langsmith` on steps 1, 2, 4 and 5 also sends a trace of every run to LangSmith, in the project `benchmark-building`. It needs `LANGSMITH_API_KEY`. The gateway writes the traces, so all setups look alike: one trace for a run, with its model calls, tokens, cost and whether the result was correct.
 
 ## Your own sketches
 

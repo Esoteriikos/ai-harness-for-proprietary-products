@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import shutil
 import sys
 from collections.abc import Awaitable, Callable
@@ -8,6 +9,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+
+# No test may use a real key, not even by mistake.
+os.environ["HARNESS_NO_ENV_FILE"] = "1"
+for name in [n for n in os.environ if n.endswith("_API_KEY")]:
+    del os.environ[name]
 
 ROOT = Path(__file__).parent.parent
 PLANNER = ROOT / "examples" / "floor-planner"

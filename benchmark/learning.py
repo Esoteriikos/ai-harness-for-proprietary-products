@@ -13,18 +13,22 @@ import time
 import uuid
 from pathlib import Path
 
+from harness.env import load_env
 from harness.errors import HarnessError
 from harness.learn import Learned, learn
 from harness.models import Purse, connect
 from harness.product import Product
+from harness.tracing import LangSmith
 
 from . import guard
 from .gateway import Gateway, Meter, Settings
-from .runs import ROOT, Record, add_model_options, choice, record_path, spending_limit, versions
+from .runs import ROOT, Record, add_model_options, choice, langsmith, record_path, spending_limit, versions
 from .setups.common import PLANNER, product_config
 
 
-async def teach(settings: Settings, record: Record, limit: float, budget: float, minutes: float) -> Learned:
+async def teach(
+    settings: Settings, record: Record, limit: float, budget: float, minutes: float, traces: LangSmith | None = None
+) -> Learned:
     left = limit - record.spent
     if left < budget:
         raise HarnessError(
@@ -41,6 +45,8 @@ async def teach(settings: Settings, record: Record, limit: float, budget: float,
     try:
         async with Gateway(settings) as gateway, Product(config) as product:
             meter = gateway.meters[key] = Meter(Purse(budget))
+            if traces:
+                meter.trace = traces.start("learning", {"document": "demo"})
             result = await learn(
                 product,
                 connect(gateway.choice(key)),
@@ -50,6 +56,9 @@ async def teach(settings: Settings, record: Record, limit: float, budget: float,
                 lambda k, t: print(f"  {k:>8}  {t}", flush=True),
             )
             await meter.settle(settings.price)
+            meter.trace.end({"facts": [f.__dict__ for f in result.facts]}, about={"cost": meter.purse.spent})
+            if traces:
+                await asyncio.to_thread(traces.flush)
         to = record.path.parent / "knowledge"
         to.mkdir(parents=True, exist_ok=True)
         for f in here.iterdir():
@@ -83,6 +92,7 @@ async def teach(settings: Settings, record: Record, limit: float, budget: float,
 
 def main(argv: list[str] | None = None) -> int:
     guard.install()
+    load_env(ROOT)
     sys.stdout.reconfigure(encoding="utf8")  # type: ignore[union-attr]
     p = argparse.ArgumentParser(prog="benchmark.learning", description="Lets setup E learn the floor planner.")
     p.add_argument("--budget", type=float, default=3.0, help="the most learning may cost (default: 3)")
@@ -93,7 +103,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         c = choice(args)
         path: Path = record_path(args.name, c)
-        result = asyncio.run(teach(Settings.of(c), Record(path), spending_limit(args.limit), args.budget, args.minutes))
+        result = asyncio.run(
+            teach(Settings.of(c), Record(path), spending_limit(args.limit), args.budget, args.minutes, langsmith(args))
+        )
     except HarnessError as e:
         print(e, file=sys.stderr)
         return 2

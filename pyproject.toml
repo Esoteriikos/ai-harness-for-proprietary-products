@@ -15,12 +15,15 @@ dependencies = [
   "pyyaml>=6.0",
 ]
 
+[project.optional-dependencies]
+langsmith = ["langsmith>=0.18"]
+
 [project.scripts]
 harness = "harness.cli:main"
 
 [dependency-groups]
 dev = ["hypothesis>=6.140", "pillow>=12", "pytest>=9", "pytest-xdist>=3.8", "ruff>=0.14"]
-benchmark = ["deepagents>=0.7.56", "langchain-anthropic", "langchain-openai", "httpx", "starlette", "uvicorn"]
+benchmark = ["deepagents>=0.7.56", "langchain-anthropic", "langchain-openai", "httpx", "langsmith>=0.18", "starlette", "uvicorn"]
 
 [build-system]
 requires = ["hatchling"]

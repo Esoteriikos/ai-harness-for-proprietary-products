@@ -6,6 +6,7 @@ decides by itself that something is true, and every fact points to the experimen
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import time
@@ -20,9 +21,10 @@ from .config import Config
 from .connect import Tool
 from .errors import LimitReached, ModelError, ProductError
 from .knowledge import doc_files, facts_file
-from .loop import _tool, outline
+from .loop import _tool, outline, tracer
 from .models import Answer, Message, Model, Purse, ask_in_time
 from .product import Product
+from .tracing import Traced
 
 SYSTEM = """You find out how a product really behaves, so that others can rely on it. You have never seen this product. Its docs may be wrong, out of date or silent.
 
@@ -143,6 +145,24 @@ class Learner:
         self._start, self._minutes, self._at_a_time = time.monotonic(), minutes, at_a_time
 
     async def run(self) -> Learned:
+        """Learns, inside a trace if the config asks for one."""
+        traces = tracer(self.config)
+        if not traces:
+            return await self._run()
+        trace = traces.start("learn", {"document": self.document})
+        self.model = Traced(self.model, trace)
+        try:
+            result = await self._run()
+            facts = [{"about": f.about, "claim": f.claim, "status": f.status, "truth": f.truth} for f in result.facts]
+            trace.end({"facts": facts}, about={"cost": result.cost, "experiments": len(result.experiments)})
+            return result
+        except BaseException as e:
+            trace.end(error=f"{type(e).__name__}: {e}")
+            raise
+        finally:
+            await asyncio.to_thread(traces.flush)
+
+    async def _run(self) -> Learned:
         stopped = ""
         try:
             await self._propose()

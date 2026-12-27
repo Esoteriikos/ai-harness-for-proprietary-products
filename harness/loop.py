@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from collections.abc import Callable
@@ -19,6 +20,7 @@ from .knowledge import DOCS_IN_FULL, doc_files, learned, render_learned
 from .models import Answer, Message, Model, Purse, Usage, ask_in_time, connect
 from .product import Finding, Product
 from .store import Store
+from .tracing import LangSmith, Off, Span, Traced
 
 BIG_DOCUMENT = 30_000
 
@@ -112,6 +114,8 @@ class Worker:
         self.product, self.store, self.draft = product, store, draft
         self.config: Config = product.config
         self.model = model or connect(self.config.models["default"])
+        self.trace: Span = Off()
+        self._traces = tracer(self.config)
         self.report = report or (lambda kind, text: None)
         self.purse = Purse(self.config.limits.per_request)
         self.state = State()
@@ -200,6 +204,25 @@ class Worker:
         self.store.update(self.draft.session, state=self.state.__dict__)
 
     async def _go(self) -> Outcome:
+        """Runs the loop, inside a trace if the config asks for one."""
+        if not self._traces:
+            return await self._loop()
+        row = self.store.session(self.draft.session) or {}
+        about = {"session": self.draft.session, "document": self.draft.document}
+        self.trace = self._traces.start("request", {"request": row.get("request", "")}, about)
+        self.model = Traced(self.model, self.trace)
+        try:
+            out = await self._loop()
+            changes = [str(c) for c in out.changes]
+            self.trace.end({"status": out.status, "summary": out.summary, "changes": changes}, about={"cost": out.cost})
+            return out
+        except BaseException as e:
+            self.trace.end(error=f"{type(e).__name__}: {e}")
+            raise
+        finally:
+            await asyncio.to_thread(self._traces.flush)
+
+    async def _loop(self) -> Outcome:
         system, tools = self.system(), self.tools()
         status, reason = "", ""
         try:
@@ -331,7 +354,10 @@ class Worker:
             elif self.config.work.plan and not self.state.plan:
                 answers.append(Answer(call.id, "Not run. Call `make_plan` first.", error=True))
             else:
+                span = self.trace.child(call.name, "tool", call.args)
                 step = await self.draft.act(call.name, call.args)
+                did = {"answer": step.result.text, "changes": [str(c) for c in step.changes]}
+                span.end(did, error=step.result.text if step.result.error else None)
                 self.report(
                     "refused" if step.result.error else "action",
                     f"{call.name} {json.dumps(call.args)}" + (f": {step.result.text}" if step.result.error else ""),
@@ -443,8 +469,13 @@ class Worker:
         the work itself, so the third one follows the second failed repair."""
         other = self.config.models.get("on_repeated_failure")
         if other and self.state.repairs == 3:
-            self.model = connect(other)
+            self.model = Traced(connect(other), self.trace) if self._traces else connect(other)
             self.report("model", f"{self.model.name} takes over")
+
+
+def tracer(config: Config) -> LangSmith | None:
+    o = config.observe
+    return LangSmith(o.project, o.content) if o.langsmith else None
 
 
 def _count(findings: list[Finding]) -> int:
