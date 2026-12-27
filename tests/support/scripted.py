@@ -23,6 +23,9 @@ class Scripted:
         self.heard: list[list[Message]] = []
         self.system = ""
 
+    async def close(self) -> None:
+        pass
+
     async def ask(self, system: str, messages: list[Message], tools: list[Tool], purse: Purse) -> Reply:
         price = Price(1, 5, 0.1, 1.25)
         size = rough_tokens(system, messages, tools)

@@ -13,8 +13,10 @@ from .changes import describe
 from .checkup import check_model, checkup
 from .config import Config, load
 from .errors import HarnessError
+from .knowledge import facts_file
+from .learn import learn
 from .loop import Outcome, Worker
-from .models import connect
+from .models import Purse, connect
 from .product import Product
 from .store import Store
 
@@ -50,6 +52,9 @@ def _parser() -> argparse.ArgumentParser:
     p = command("check", _check, "Find mistakes in the setup. With --model, also ask the AI model something small.")
     p.add_argument("--document", "-d")
     p.add_argument("--model", action="store_true", help="also test the AI models in the config (costs a little)")
+    p = command("learn", _learn, "Find out how the product really behaves, by trying it on throwaway copies.")
+    p.add_argument("--document", "-d", help="the document to try things on; only copies of it are changed")
+    p.add_argument("--budget", type=float, help="the most to spend, in US dollars (default: knowledge.budget)")
     p = command("try", _try, "Run one request on a draft and show every step.")
     p.add_argument("request")
     p.add_argument("--document", "-d")
@@ -98,6 +103,21 @@ def _print(line: Any) -> bool:
 
 def _say(kind: str, text: str) -> None:
     print(f"  {kind:>10}  " + text.strip().replace("\n", "\n" + " " * 14))
+
+
+async def _learn(args: argparse.Namespace) -> int:
+    config = load(args.config)
+    model = connect(config.models["default"])
+    async with Product(config) as product:
+        purse = Purse(args.budget or config.knowledge.budget)
+        document = args.document or await product.default_document()
+        result = await learn(product, model, document, purse, config.knowledge.minutes, _say)
+    count = {s: sum(f.status == s for f in result.facts) for s in ("contradicted", "confirmed", "unknown")}
+    print(
+        f"\n{count['contradicted']} wrong, {count['confirmed']} confirmed, {count['unknown']} open, from {len(result.experiments)} experiments"
+    )
+    print(f"${result.cost:.4f}, {result.seconds:.0f} s. Read it in {facts_file(config).with_suffix('.md')}")
+    return 0
 
 
 async def _try(args: argparse.Namespace) -> int:

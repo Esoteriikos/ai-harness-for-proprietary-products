@@ -109,6 +109,8 @@ class Knowledge(Part):
     docs: list[str] = []
     learned: str = ".harness/knowledge"
     use_learned: bool = True
+    budget: Annotated[float, Field(gt=0, description="US dollars that `harness learn` may spend")] = 2.0
+    minutes: Annotated[float, Field(gt=0)] = 30
 
 
 class Limits(Part):

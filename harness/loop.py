@@ -253,6 +253,7 @@ class Worker:
         out.findings = await self.product.check(self.draft.copy)
         out.not_asked = self._not_asked(out.changes)
         out.seconds = time.monotonic() - self._start
+        await self.model.close()
         self.state.summary = out.summary
         self.state.spent = self.purse.spent
         self.store.update(
