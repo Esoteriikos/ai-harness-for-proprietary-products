@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import uuid
 from dataclasses import dataclass
 from typing import Any
 
@@ -184,9 +185,10 @@ class Product:
     async def restore(self, doc: str, text: str) -> None:
         await self._need(self.restore_with, {self.param: doc, self._restore_text: text})
 
-    async def copy(self, doc: str, name: str) -> str:
-        """A separate copy of a document. Returns its id."""
+    async def copy(self, doc: str, purpose: str) -> str:
+        """A separate copy of a document. Returns its id, which no other document has."""
         if not self.copy_with:
+            name = f"{doc[:40]}-{purpose}-{uuid.uuid4().hex[:10]}"
             await self.restore(name, await self.save(doc))
             return name
         r = await self._need(self.copy_with, {self.param: doc})

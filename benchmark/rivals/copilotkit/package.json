@@ -1,0 +1,17 @@
+{
+  "name": "rival-copilotkit",
+  "private": true,
+  "type": "module",
+  "description": "Setups B and C: CopilotKit's built-in agent with the product's actions",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^3.0.150",
+    "@ai-sdk/mcp": "^1.0.110",
+    "@ai-sdk/openai": "^3.0.151",
+    "@copilotkit/runtime": "^1.93.2",
+    "ai": "^6.0.353",
+    "zod": "^4.6.7"
+  }
+}

@@ -8,11 +8,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+import jsonschema
+
 from .changes import Change, describe
 from .config import Config
 from .connect import Tool
 from .draft import Draft
-from .errors import LimitReached
+from .errors import LimitReached, ModelError
 from .knowledge import DOCS_IN_FULL, doc_files, learned, render_learned
 from .models import Answer, Message, Model, Purse, Usage, ask_in_time, connect
 from .product import Finding, Product
@@ -117,6 +119,7 @@ class Worker:
         self._docs = doc_files(self.config)
         self._known = render_learned(learned(self.config))
         self._start = time.monotonic()
+        self._resumed = False
 
     # What the AI is told
 
@@ -174,6 +177,7 @@ class Worker:
 
     async def go_on(self) -> Outcome:
         """Carries on after a stop, with the same or another model."""
+        self._resumed = True
         row = self.store.session(self.draft.session) or {}
         self.state = State(**row.get("state", {}))
         self.purse.spent = self.state.spent
@@ -232,6 +236,14 @@ class Worker:
                 status, reason = "stopped", f"The work took more than {self.config.work.max_steps} steps."
         except LimitReached as e:
             status, reason = "stopped", e.message
+        except ModelError as e:
+            if self.purse.calls or self._resumed:
+                self.store.update(self.draft.session, status="stopped", state=self.state.__dict__)
+                raise ModelError(
+                    e.message, f"{e.fix + ', then ' if e.fix else ''}go on with `harness resume {self.draft.session}`"
+                ) from e
+            await self.draft.reject()  # nothing was done yet, so nothing is left behind
+            raise
         return await self._end(status, reason)
 
     async def _end(self, status: str, reason: str) -> Outcome:
@@ -278,7 +290,9 @@ class Worker:
             if status:
                 answers.append(Answer(call.id, "Not run, because the work has ended.", error=True))
                 continue
-            if call.name == PLAN.name and self.config.work.plan:
+            if wrong := self._bad_input(call.name, call.args):
+                answers.append(Answer(call.id, wrong, error=True))
+            elif call.name == PLAN.name and self.config.work.plan:
                 self.state.plan = call.args
                 self.report("plan", "; ".join(map(str, call.args.get("goals", []))))
                 answers.append(Answer(call.id, "Noted. Start with the first step."))
@@ -331,6 +345,13 @@ class Worker:
             note = self._rules(findings)
             self.report("rules", note)
         return Message("tool", note, answers=tuple(answers)), status, reason
+
+    @staticmethod
+    def _bad_input(name: str, args: dict[str, Any]) -> str:
+        """What is wrong with the input of one of the harness's own tools. The product's are checked where they run."""
+        tool = next((t for t in (PLAN, FINISH, IMPOSSIBLE, READ, VIEW, DOCS) if t.name == name), None)
+        wrong = [e.message for e in jsonschema.Draft202012Validator(tool.schema).iter_errors(args)] if tool else []
+        return f"`{name}` was not run: {'; '.join(wrong[:3])}." if wrong else ""
 
     async def _read(self, ids: list[str]) -> str:
         doc = await self.product.see(self.draft.copy)
@@ -418,9 +439,10 @@ class Worker:
         return Answer(call, "\n\n".join(parts), (picture,) if picture else ())
 
     def _switch(self) -> None:
-        """Hands over to another model after two repairs that did not work, if the config names one."""
+        """Hands over to another model after two repairs that did not work, if the config names one. The first count is
+        the work itself, so the third one follows the second failed repair."""
         other = self.config.models.get("on_repeated_failure")
-        if other and self.state.repairs == 2:
+        if other and self.state.repairs == 3:
             self.model = connect(other)
             self.report("model", f"{self.model.name} takes over")
 

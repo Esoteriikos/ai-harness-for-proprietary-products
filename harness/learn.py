@@ -18,7 +18,7 @@ import jmespath
 from .changes import describe
 from .config import Config
 from .connect import Tool
-from .errors import LimitReached, ProductError
+from .errors import LimitReached, ModelError, ProductError
 from .knowledge import doc_files, facts_file
 from .loop import _tool, outline
 from .models import Answer, Message, Model, Purse, ask_in_time
@@ -40,6 +40,7 @@ A good experiment
 - changes one thing, so that its result can mean only one thing,
 - has an expectation that is true if the statement is true and false if it is not,
 - uses numbers for which the possible meanings give different results. For a direction, a unit, a default or a starting point, compare the exact numbers in `before` and `after`,
+- asks for something that is in the data, because a query that finds nothing settles nothing,
 - starts from objects that exist in the document, or makes its own first."""
 
 STATEMENTS = _tool(
@@ -153,6 +154,11 @@ class Learner:
             await self._try_the_rest()
         except LimitReached as e:
             stopped = e.message
+            self.report("stopped", e.message)
+        except ModelError as e:
+            if not self.experiments:
+                raise
+            stopped = e.message  # what is known so far was paid for, so it is kept
             self.report("stopped", e.message)
         await self.model.close()
         return Learned(
@@ -296,6 +302,11 @@ class Learner:
         )
         if not e["ran"]:
             return f"An action was refused, so this says nothing yet.\n{shown}\n{held}", wrong
+        if lost := [x["query"] for x in e["expect"] if x["lost"]]:
+            return (
+                f"This says nothing yet, because these queries found nothing: {'; '.join(lost)}. Check them against the data. To show that something is gone, compare a `length(...)`.\n{shown}\n{held}",
+                wrong,
+            )
         fact.evidence.append(e["id"])
         if name == CORRECT.name:
             if e["held"]:
@@ -333,7 +344,7 @@ class Learner:
             raise ValueError("it needs at least one action and one expectation")
         p, copy = (
             self.product,
-            await self.product.copy(self.document, f"{self.document}-learn-{len(self.experiments) + 1}"),
+            await self.product.copy(self.document, "learn"),
         )
         try:
             before, old = await p.see(copy), await self._problems(copy)
@@ -364,13 +375,15 @@ class Learner:
         }
         checked = []
         for q, x in queries:
+            how, value = x.get("is", "=="), x.get("value")
             try:
                 found = q.search(data)
-                holds = _compare(found, x.get("is", "=="), x.get("value"))
+                lost = found is None and value is not None
+                holds = not lost and _compare(found, how, value)
             except Exception as e:  # a query that does not fit the data
-                found, holds = f"error: {e}", False
+                found, holds, lost = f"error: {e}", False, True
             checked.append(
-                {"query": x["query"], "is": x.get("is", "=="), "value": x.get("value"), "found": found, "holds": holds}
+                {"query": x["query"], "is": how, "value": value, "found": found, "holds": holds, "lost": lost}
             )
         # Refusal can be the point of an experiment. Then an expectation asks about `answers` or about nothing changing.
         ran = all(a["ok"] for a in answers) or any("answers" in str(x["query"]) for x in checked)

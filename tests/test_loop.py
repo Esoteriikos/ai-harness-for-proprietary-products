@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from typing import Any
 
 from harness.draft import Draft
@@ -168,6 +169,51 @@ def test_a_second_model_takes_over_after_two_failed_repairs(radio: Any, monkeypa
     monkeypatch.setattr(loop, "connect", lambda choice: helper)
     radio.models["on_repeated_failure"] = ModelChoice(use="claude")
     wrong = ("add_slot", {"name": "Talk", "start": 80, "length": 20})
-    out, first, _, _ = play(radio, [[PLAN, wrong], [FINISH], [FINISH]])
+    out, first, _, _ = play(radio, [[PLAN, wrong], [FINISH], [FINISH], [FINISH]])
     assert out.status == "ready"
-    assert (len(first.heard), len(helper.heard)) == (3, 2)
+    assert (len(first.heard), len(helper.heard)) == (4, 2)
+
+
+def test_a_model_that_fails_leaves_nothing_behind_or_something_to_go_on_with(radio: Any) -> None:
+    from harness.errors import ModelError
+
+    class Fails(Scripted):
+        async def ask(self, *a: Any) -> Any:
+            if not self._turns:
+                raise ModelError("It does not answer.")
+            return await super().ask(*a)
+
+    async def go(turns: list[Any]) -> tuple[str, str]:
+        s = Store(":memory:")
+        async with Product(radio) as p:
+            draft = await Draft.open(p, s, "monday", "x")
+            try:
+                await Worker(p, s, draft, Fails(turns)).run("x")
+            except ModelError as e:
+                return s.sessions()[0]["status"], e.fix
+        raise AssertionError("it should have failed")
+
+    async def fails_again() -> str:
+        s = Store(":memory:")
+        async with Product(radio) as p:
+            draft = await Draft.open(p, s, "monday", "x")
+            for work in (lambda w: w.run("x"), lambda w: w.go_on()):
+                with contextlib.suppress(ModelError):
+                    await work(
+                        Worker(p, s, await Draft.resume(p, s, draft.session), Fails([[PLAN, TALK]] if draft else []))
+                    )
+                draft = draft if s.sessions()[0]["status"] == "stopped" else None
+            return s.sessions()[0]["status"]
+
+    assert run(go([])) == ("rejected", "")
+    assert run(fails_again()) == "stopped", "a failed resume must leave the session as it was"
+    status, fix = run(go([[PLAN, TALK]]))
+    assert status == "stopped" and "harness resume" in fix
+
+
+def test_bad_input_for_the_harnesss_own_tools_is_answered(radio: Any) -> None:
+    out, m, _, _ = play(
+        radio, [[("make_plan", {"goals": ["g"], "may_change": None, "steps": []})], [PLAN, TALK], [FINISH], [FINISH]]
+    )
+    assert out.status == "ready"
+    assert "was not run" in m.heard[1][-1].answers[0].text

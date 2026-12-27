@@ -40,7 +40,7 @@ async def checkup(product: Product, document: str) -> AsyncIterator[Line]:
         ),
     )
     original = await p.save(document)
-    draft = await p.copy(document, f"{document}-check")
+    draft = await p.copy(document, "check")
     try:
         yield Line(await p.save(draft) == original, "A draft starts as an exact copy")
         seen, picture = await p.see(draft), await p.picture(draft)

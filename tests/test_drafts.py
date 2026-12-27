@@ -157,7 +157,7 @@ def test_undo_refuses_when_someone_changed_the_result(radio: Any) -> None:
     run(go())
 
 
-@pytest.mark.parametrize("when", ["before", "half", "after"])
+@pytest.mark.parametrize("when", ["before", "after"])
 @pytest.mark.parametrize("what", ["accept", "undo"])
 def test_a_crash_during_a_write_leaves_the_old_or_the_new_document(radio: Any, what: str, when: str) -> None:
     class Crash(BaseException):
@@ -175,9 +175,7 @@ def test_a_crash_during_a_write_leaves_the_old_or_the_new_document(radio: Any, w
             real = p.restore
 
             async def crash(doc: str, text: str) -> None:
-                if when == "half":
-                    await real(doc, new.replace("Jazz", "Ja"))
-                elif when == "after":
+                if when == "after":
                     await real(doc, text)
                 raise Crash
 
@@ -191,6 +189,56 @@ def test_a_crash_during_a_write_leaves_the_old_or_the_new_document(radio: Any, w
             assert (await p.save("monday") == new) == (store.accepted()[0]["status"] == "done")
 
     run(go())
+
+
+def test_an_edit_after_a_crash_is_not_erased(radio: Any) -> None:
+    """After a cut-off write the document may hold a person's work. It stays, and the old version can still be had."""
+
+    async def go() -> None:
+        store = Store(":memory:")
+        async with Product(radio) as p:
+            old = await p.save("monday")
+            draft = await Draft.open(p, store, "monday", "x")
+            await draft.act("drop_slot", {"slot": "s1"})
+            store.accept(draft.session, "monday", old, await draft.save())  # the crash came right after this
+            await p.act("monday", "rename_slot", {"slot": "s2", "name": "A person's work"})
+            theirs = await p.save("monday")
+            with pytest.raises(ConflictError, match="left as it is"):
+                await Draft.open(p, store, "monday", "y")
+            assert await p.save("monday") == theirs
+            await (await Draft.open(p, store, "monday", "z")).reject()  # said once, then work can go on
+            assert await p.save("monday") == theirs
+            await undo(p, store, "monday", interrupted=True)
+            assert await p.save("monday") == old
+
+    run(go())
+
+
+def test_drafts_never_touch_documents_with_similar_names(planner: Any, radio: Any) -> None:
+    from harness.config import DraftTools
+
+    async def go(config: Any, doc: str, names: list[str], action: tuple[str, dict[str, Any]]) -> None:
+        store = Store(":memory:")
+        async with Product(config) as p:
+            text = await p.save(doc)
+            for n in names:
+                await p.restore(n, text)
+            drafts = [await Draft.open(p, store, doc, "x") for _ in range(3)]
+            assert len({d.copy for d in drafts} | set(names)) == 3 + len(names)
+            for d in drafts:
+                await d.reject()
+            for n in names:
+                assert await p.save(n) == text
+                draft = await Draft.open(p, store, n, "x")
+                await draft.act(*action)
+                changed = await draft.save()
+                await draft.accept()
+                assert await p.save(n) == changed != text
+
+    config = planner()
+    config.product.draft = DraftTools(how="snapshot")
+    run(go(config, "demo", ["demo-draft-1", "demo-draft-2"], ("remove_furniture", {"item": "i1"})))
+    run(go(radio, "monday", ["winter-draft-plan"], ("drop_slot", {"slot": "s1"})))
 
 
 def test_a_product_that_stores_something_else_is_caught(radio: Any) -> None:
@@ -212,6 +260,14 @@ def test_a_product_that_stores_something_else_is_caught(radio: Any) -> None:
             assert await p.save("monday") == old
 
     run(go())
+
+
+def test_a_draft_can_be_made_by_saving_and_restoring(planner: Any) -> None:
+    from harness.config import DraftTools
+
+    config = planner()
+    config.product.draft = DraftTools(how="snapshot")
+    assert run(many_edits(config, random_plan, rounds=3, edits=10, seed=9)) > 5
 
 
 def test_a_draft_can_be_resumed_after_a_restart(planner: Any, tmp_path: Any) -> None:

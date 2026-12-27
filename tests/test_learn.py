@@ -218,3 +218,30 @@ def test_a_refused_action_settles_nothing(radio: Any) -> None:
     )
     said: Message = model.heard[2][-1]
     assert said.answers[0].error and "says nothing yet" in said.answers[0].text
+
+
+def test_a_query_that_finds_nothing_settles_nothing(radio: Any) -> None:
+    lost = step("try_it", 1, ADD, ("after.slots[?title=='T'].length | [0]", "==", 45))
+    result, model = learn_with(
+        radio,
+        [
+            [("write_statements", {"statements": STATEMENTS[:1]})],
+            [lost],
+            [("give_up", {"statement": 1, "why": "x"})],
+            "",
+        ],
+    )
+    assert result.facts[0].status == "unknown"
+    assert "found nothing" in model.heard[2][-1].answers[0].text
+
+
+def test_a_failed_statement_without_a_correction_is_not_called_wrong(radio: Any) -> None:
+    turns = [
+        [("write_statements", {"statements": STATEMENTS[:1]})],
+        [step("try_it", 1, ADD, (LENGTH, "==", 45))],
+        [("give_up", {"statement": 1, "why": "x"})],
+        "",
+    ]
+    learn_with(radio, turns)
+    text = render_learned(learned(radio))
+    assert "The docs are wrong" not in text and "Not settled" in text
