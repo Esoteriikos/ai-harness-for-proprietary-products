@@ -109,6 +109,14 @@ def test_a_list_sent_as_text_is_understood(radio: Any) -> None:
     assert [(f.about, f.claim, f.matters) for f in result.facts] == [("the product", "The gap stays", 5)]
 
 
+def test_numbered_statements_are_accepted(radio: Any) -> None:
+    """A local model with 4 billion parameters added a number to every statement."""
+    numbered = [{"id": n, **s} for n, s in enumerate(GOOD[:2], 1)]
+    done = [("give_up", {"statement": n, "why": "x"}) for n in (1, 2)]
+    result, _ = learn_with(radio, [[("write_statements", {"statements": numbered})], done, ""])
+    assert len(result.facts) == 2
+
+
 def test_a_model_that_writes_nothing_usable_is_named(radio: Any) -> None:
     with pytest.raises(ModelError, match="nothing was learned"):
         learn_with(radio, ["I cannot.", "No.", "Sorry."])

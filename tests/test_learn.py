@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from harness.errors import LimitReached
 from harness.knowledge import facts_file, learned, render_learned
 from harness.learn import Learned, Learner, _compare, learn
 from harness.models import Message, Purse
@@ -283,3 +284,20 @@ def test_a_careless_expectation_can_be_made_good_with_two_others(radio: Any) -> 
     result, model = learn_with(radio, [start, [drop("s1", 3)], [drop("s1", 2)], [drop("s2", 2)], ""])
     assert result.facts[0].status == "confirmed" and len(result.facts[0].evidence) == 3
     assert "two others that hold" in model.heard[3][-1].answers[0].text
+
+
+def test_the_number_of_statements_is_kept_and_told(radio: Any) -> None:
+    radio.knowledge.statements = 1
+    result, model = learn_with(
+        radio, [[("write_statements", {"statements": STATEMENTS})], [("give_up", {"statement": 1, "why": "x"})], ""]
+    )
+    assert (
+        "Write at most 1, the ones" in model.heard[0][0].text
+        and "{" not in model.heard[0][0].text.split("Write at most")[1]
+    )
+    assert len(result.facts) == 1
+
+
+def test_learning_that_ends_with_nothing_says_so(radio: Any) -> None:
+    with pytest.raises(LimitReached, match="Nothing was learned"):
+        learn_with(radio, list(GOOD), limit=0.001)

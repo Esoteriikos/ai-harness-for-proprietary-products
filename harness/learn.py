@@ -179,6 +179,11 @@ class Learner:
                 await self._settle(order[n : n + self._at_a_time])
             await self._try_the_rest()
         except LimitReached as e:
+            if not self.experiments:
+                raise LimitReached(
+                    f"Nothing was learned. {e.message}",
+                    "raise knowledge.minutes or knowledge.budget, or lower knowledge.statements",
+                ) from e
             stopped = e.message
             self.report("stopped", e.message)
         except ModelError as e:
@@ -217,19 +222,23 @@ class Learner:
         actions = ", ".join(t.name for t in self.product.offered_tools())
         messages = [
             Message("user", f"This is the document the experiments start from:\n{doc}\n\nCall `write_statements` with everything worth testing. Cover every action ({actions}) and every rule that the docs give a number or a condition for. "
-                    "For each action, include every statement in the docs about units, directions, starting points, defaults and side effects, one by one. Where the docs are silent on one of these, add a guess. Leave out what is obvious from the names.")
+                    f"For each action, include every statement in the docs about units, directions, starting points, defaults and side effects, one by one. Where the docs are silent on one of these, add a guess. Leave out what is obvious from the names. Write at most {self.config.knowledge.statements}, the ones that matter most first.")
         ]  # fmt: skip
-        one = jsonschema.Draft202012Validator(STATEMENTS.params["statements"]["items"])
+        shape = STATEMENTS.params["statements"]["items"]
+        one, known = jsonschema.Draft202012Validator(shape), shape["properties"]
         for _ in range(3):
             reply = await self._ask(messages, [STATEMENTS])
             for call in reply.calls:
                 given = tidy_for([STATEMENTS], call.name, call.args).get("statements")
                 for entry in given if isinstance(given, list) else []:
-                    said = {k: v for k, v in entry.items() if v is not None} if isinstance(entry, dict) else {}
+                    # Some models number the entries or leave a field empty. Neither changes what they say.
+                    fields = entry.items() if isinstance(entry, dict) else ()
+                    said = {k: v for k, v in fields if v is not None and k in known}
                     s = {"about": "the product", "source": "guess", "matters": 3, **said}
                     if not one.is_valid(s) or s["statement"] in {f.claim for f in self.facts}:
                         continue  # one careless entry does not spoil the others
-                    self.facts.append(Fact(s["about"], s["statement"], s["source"], s["matters"]))
+                    if len(self.facts) < self.config.knowledge.statements:
+                        self.facts.append(Fact(s["about"], s["statement"], s["source"], s["matters"]))
             if self.facts:
                 break
             messages += [

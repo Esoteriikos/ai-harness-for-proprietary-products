@@ -45,7 +45,7 @@ Nothing leaves the machine: the harness, the product and the model all run on it
 
 Small models often send a number in quotes, or a list as text. Where the meaning is clear, the harness puts that right, for its own tools and for the product's actions. Everything else is refused with a reason that the model can act on. Drafts, checks, repair and undo work the same with every model, so a weak one can waste time but not harm a document.
 
-`harness learn` asks the most of a model. Let a stronger one learn the product once: the facts are kept in files and help a small model in every later request.
+`harness learn` asks the most of a model. For a slow one, set `knowledge: { statements: 10, minutes: 60 }`. Let a stronger one learn the product once: the facts are kept in files and help a small model in every later request.
 
 ## Memory
 

@@ -97,6 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="benchmark.learning", description="Lets setup E learn the floor planner.")
     p.add_argument("--budget", type=float, default=3.0, help="the most learning may cost (default: 3)")
     p.add_argument("--minutes", type=float, default=45)
+    p.add_argument("--statements", type=int, default=100, help="the most statements to test (default: 100)")
     p.add_argument("--name", default="building")
     add_model_options(p)
     args = p.parse_args(argv)
