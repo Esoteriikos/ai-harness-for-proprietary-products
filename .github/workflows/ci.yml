@@ -34,3 +34,29 @@ jobs:
       - run: npx playwright install --with-deps chromium && npm run test:browser
         if: runner.os == 'Linux'
         working-directory: examples/floor-planner
+
+  harness:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.12", "3.13"]
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: examples/floor-planner/package-lock.json
+      - run: npm ci && npm run build:core
+        working-directory: examples/floor-planner
+      - run: uv sync --locked
+      - run: uv run ruff check . && uv run ruff format --check .
+        shell: bash
+      - run: uv run pytest -n auto
+      - run: uv run harness check -c examples/floor-planner/harness-smallest.yaml

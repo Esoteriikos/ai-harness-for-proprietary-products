@@ -1,0 +1,16 @@
+product:
+  connect: python_sdk
+  package: radio
+  document: monday
+  see: get_programme
+  actions: [add_slot, move_slot, drop_slot, rename_slot]
+  draft: pure
+
+checks:
+  - { run: check_programme, must_pass: true }
+  - { run: airtime, warn_above: 100 }
+
+model: { use: test/scripted, price: [1, 5] }
+
+knowledge:
+  docs: [radio_docs/]

@@ -1,0 +1,8 @@
+product:
+  connect: mcp
+  command: node floor-planner-server.js
+  see: get_design
+  actions: [add_room, move_wall, add_door]
+  check: validate_design
+
+model: claude
