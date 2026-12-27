@@ -312,3 +312,11 @@ def test_every_run_can_be_traced_with_its_score(tmp_path: Path, monkeypatch: Any
     assert client.scores == [("correct", 1.0)]
     assert client.tokens() == record.rows[0]["usage"]["output"]
     assert "the-real-key" not in repr(client.made) + repr(client.ended)
+
+
+def test_every_model_name_makes_a_usable_folder() -> None:
+    names = {
+        use: runs.record_path("x", ModelChoice(use=use)).parent.name
+        for use in ("qwen3.5:4b", "openrouter/a/b:free", "claude")
+    }
+    assert names == {"qwen3.5:4b": "x-qwen3.5-4b", "openrouter/a/b:free": "x-b-free", "claude": "x-claude"}

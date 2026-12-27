@@ -268,6 +268,8 @@ def connect(choice: ModelChoice) -> Model:
     if choice.key_env and not key:
         raise ModelError(f"The environment variable {choice.key_env} is not set.")
     if provider == "anthropic":
+        if choice.effort == "none":
+            raise ModelError("Claude models have no effort `none`.", "use `effort: low`")
         # A key that belongs to the provider is not sent to another address.
         return Anthropic(name, choice, price, (key if choice.key_env else "none") if choice.url else key)
     kind = Responses if (choice.format or ("responses" if provider == "openai" else "chat")) == "responses" else OpenAI
