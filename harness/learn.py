@@ -15,13 +15,14 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import jmespath
+import jsonschema
 
 from .changes import describe
 from .config import Config
 from .connect import Tool
 from .errors import LimitReached, ModelError, ProductError
 from .knowledge import doc_files, facts_file
-from .loop import _tool, outline, tracer
+from .loop import _tool, bad_input, outline, tracer
 from .models import Answer, Message, Model, Purse, ask_in_time
 from .product import Product
 from .tracing import Traced
@@ -217,23 +218,15 @@ class Learner:
             Message("user", f"This is the document the experiments start from:\n{doc}\n\nCall `write_statements` with everything worth testing. Cover every action ({actions}) and every rule that the docs give a number or a condition for. "
                     "For each action, include every statement in the docs about units, directions, starting points, defaults and side effects, one by one. Where the docs are silent on one of these, add a guess. Leave out what is obvious from the names.")
         ]  # fmt: skip
+        one = jsonschema.Draft202012Validator(STATEMENTS.params["statements"]["items"])
         for _ in range(3):
             reply = await self._ask(messages, [STATEMENTS])
             for call in reply.calls:
-                for s in call.args.get("statements", []):
-                    if (
-                        isinstance(s, dict)
-                        and s.get("statement")
-                        and s["statement"] not in {f.claim for f in self.facts}
-                    ):
-                        self.facts.append(
-                            Fact(
-                                str(s.get("about", "")),
-                                str(s["statement"]),
-                                "docs" if s.get("source") == "docs" else "guess",
-                                int(s.get("matters") or 3),
-                            )
-                        )
+                given = call.args.get("statements")
+                for s in given if isinstance(given, list) else []:
+                    if not one.is_valid(s) or s["statement"] in {f.claim for f in self.facts}:
+                        continue  # one careless entry does not spoil the others
+                    self.facts.append(Fact(s["about"], s["statement"], s["source"], s["matters"]))
             if self.facts:
                 break
             messages += [
@@ -242,7 +235,14 @@ class Learner:
                     [
                         Message(
                             "tool",
-                            answers=tuple(Answer(c.id, "No statement was in there.", error=True) for c in reply.calls),
+                            answers=tuple(
+                                Answer(
+                                    c.id,
+                                    bad_input([STATEMENTS], c.name, c.args) or "No statement was in there.",
+                                    error=True,
+                                )
+                                for c in reply.calls
+                            ),
                         )
                     ]
                     if reply.calls
@@ -276,7 +276,11 @@ class Learner:
                     ),
                 ]
                 continue
-            answers = [Answer(c.id, *await self._handle(c.name, c.args, batch, tries)) for c in reply.calls]
+            answers = []
+            for c in reply.calls:
+                wrong = bad_input((TRY, CORRECT, GIVE_UP), c.name, c.args)
+                said = (wrong, (b"!",)) if wrong else await self._handle(c.name, c.args, batch, tries)
+                answers.append(Answer(c.id, *said))
             open_now = self._open(batch)
             messages += [
                 reply,
@@ -469,6 +473,9 @@ class Learner:
                 return
             answers = []
             for c in reply.calls:
+                if wrong := bad_input([TRY], c.name, c.args):
+                    answers.append(Answer(c.id, wrong, error=True))
+                    continue
                 try:
                     e = await self.experiment(c.args.get("actions") or [], c.args.get("expect") or [])
                     answers.append(Answer(c.id, "; ".join(a["text"][:300] for a in e["answers"])))
