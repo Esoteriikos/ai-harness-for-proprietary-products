@@ -15,11 +15,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import jmespath
+import jsonschema
 
 from .changes import describe
 from .config import Config
 from .connect import Tool
 from .errors import LimitReached, ModelError, ProductError
+from .inputs import bad_input, tidy_for
 from .knowledge import doc_files, facts_file
 from .loop import _tool, outline, tracer
 from .models import Answer, Message, Model, Purse, ask_in_time
@@ -36,7 +38,7 @@ An expectation is a JMESPath query, a comparison and a value. The query runs on 
 - `problems`: the broken rules after the last action, as a list of texts
 - `new_problems`: those that were not there before the first action
 Comparisons: `==`, `!=`, `<`, `<=`, `>`, `>=`, `contains`, `not contains`. JMESPath writes text as 'text' and numbers as `12`.
-In the input of an action, "$1" stands for the first new id that the first action made, "$2" for that of the second action, and so on.
+The document is read before and after by itself, so the actions hold only what changes it. In the input of an action, "$1" stands for the first new id that the first action made, "$2" for that of the second action, and so on.
 
 A good experiment
 - changes one thing, so that its result can mean only one thing,
@@ -177,6 +179,11 @@ class Learner:
                 await self._settle(order[n : n + self._at_a_time])
             await self._try_the_rest()
         except LimitReached as e:
+            if not self.experiments:
+                raise LimitReached(
+                    f"Nothing was learned. {e.message}",
+                    "raise knowledge.minutes or knowledge.budget, or lower knowledge.statements",
+                ) from e
             stopped = e.message
             self.report("stopped", e.message)
         except ModelError as e:
@@ -215,25 +222,23 @@ class Learner:
         actions = ", ".join(t.name for t in self.product.offered_tools())
         messages = [
             Message("user", f"This is the document the experiments start from:\n{doc}\n\nCall `write_statements` with everything worth testing. Cover every action ({actions}) and every rule that the docs give a number or a condition for. "
-                    "For each action, include every statement in the docs about units, directions, starting points, defaults and side effects, one by one. Where the docs are silent on one of these, add a guess. Leave out what is obvious from the names.")
+                    f"For each action, include every statement in the docs about units, directions, starting points, defaults and side effects, one by one. Where the docs are silent on one of these, add a guess. Leave out what is obvious from the names. Write at most {self.config.knowledge.statements}, the ones that matter most first.")
         ]  # fmt: skip
+        shape = STATEMENTS.params["statements"]["items"]
+        one, known = jsonschema.Draft202012Validator(shape), shape["properties"]
         for _ in range(3):
             reply = await self._ask(messages, [STATEMENTS])
             for call in reply.calls:
-                for s in call.args.get("statements", []):
-                    if (
-                        isinstance(s, dict)
-                        and s.get("statement")
-                        and s["statement"] not in {f.claim for f in self.facts}
-                    ):
-                        self.facts.append(
-                            Fact(
-                                str(s.get("about", "")),
-                                str(s["statement"]),
-                                "docs" if s.get("source") == "docs" else "guess",
-                                int(s.get("matters") or 3),
-                            )
-                        )
+                given = tidy_for([STATEMENTS], call.name, call.args).get("statements")
+                for entry in given if isinstance(given, list) else []:
+                    # Some models number the entries or leave a field empty. Neither changes what they say.
+                    fields = entry.items() if isinstance(entry, dict) else ()
+                    said = {k: v for k, v in fields if v is not None and k in known}
+                    s = {"about": "the product", "source": "guess", "matters": 3, **said}
+                    if not one.is_valid(s) or s["statement"] in {f.claim for f in self.facts}:
+                        continue  # one careless entry does not spoil the others
+                    if len(self.facts) < self.config.knowledge.statements:
+                        self.facts.append(Fact(s["about"], s["statement"], s["source"], s["matters"]))
             if self.facts:
                 break
             messages += [
@@ -242,13 +247,25 @@ class Learner:
                     [
                         Message(
                             "tool",
-                            answers=tuple(Answer(c.id, "No statement was in there.", error=True) for c in reply.calls),
+                            answers=tuple(
+                                Answer(
+                                    c.id,
+                                    bad_input([STATEMENTS], c.name, c.args) or "No statement was in there.",
+                                    error=True,
+                                )
+                                for c in reply.calls
+                            ),
                         )
                     ]
                     if reply.calls
                     else [Message("user", "Call `write_statements`.")]
                 ),
             ]
+        if not self.facts:
+            raise ModelError(
+                f"`{self.model.name}` wrote no statement that could be tested, so nothing was learned.",
+                "use a stronger model for learning. What it learns also helps a small one",
+            )
         self.report("learn", f"{len(self.facts)} statements to test")
 
     async def _settle(self, batch: list[int]) -> None:
@@ -261,9 +278,9 @@ class Learner:
                 f"The document every experiment starts from:\n{doc}\n\nTest these statements with `try_it`, several at once:\n{names}",
             )
         ]
-        tries = dict.fromkeys(batch, 0)
+        tries, tools = dict.fromkeys(batch, 0), [TRY, CORRECT, GIVE_UP]
         for _ in range(8):
-            reply = await self._ask(messages, [TRY, CORRECT, GIVE_UP])
+            reply = await self._ask(messages, tools)
             if not reply.calls:
                 open_now = self._open(batch)
                 if not open_now:
@@ -276,7 +293,12 @@ class Learner:
                     ),
                 ]
                 continue
-            answers = [Answer(c.id, *await self._handle(c.name, c.args, batch, tries)) for c in reply.calls]
+            answers = []
+            for c in reply.calls:
+                args = tidy_for(tools, c.name, c.args)
+                wrong = bad_input(tools, c.name, args)
+                said = (wrong, (b"!",)) if wrong else await self._handle(c.name, args, batch, tries)
+                answers.append(Answer(c.id, *said))
             open_now = self._open(batch)
             messages += [
                 reply,
@@ -421,6 +443,7 @@ class Learner:
             "problems": problems,
             "new_problems": [x for x in problems if x not in old],
         }
+        data["data"] = dict(data)  # so that `data.after` means the same as `after`
         checked = []
         for q, x in queries:
             how, value = x.get("is", "=="), x.get("value")
@@ -469,8 +492,12 @@ class Learner:
                 return
             answers = []
             for c in reply.calls:
+                args = tidy_for([TRY], c.name, c.args)
+                if wrong := bad_input([TRY], c.name, args):
+                    answers.append(Answer(c.id, wrong, error=True))
+                    continue
                 try:
-                    e = await self.experiment(c.args.get("actions") or [], c.args.get("expect") or [])
+                    e = await self.experiment(args.get("actions") or [], args.get("expect") or [])
                     answers.append(Answer(c.id, "; ".join(a["text"][:300] for a in e["answers"])))
                 except ValueError as problem:
                     answers.append(Answer(c.id, str(problem), error=True))

@@ -79,6 +79,7 @@ A checker may answer with a list of problems, with an object that holds such a l
 | `learned` | `.harness/knowledge` | Where `harness learn` writes: `facts.md` to read, `facts.json` for the AI, `experiments.json` as evidence |
 | `use_learned` | `true` | Give the learned facts to the AI |
 | `budget`, `minutes` | `2.00`, `30` | The most `harness learn` may spend |
+| `statements` | `100` | The most statements it tests. The ones that matter most come first. Lower it for a slow model |
 
 ## `limits`
 

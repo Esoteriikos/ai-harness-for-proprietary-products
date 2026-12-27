@@ -220,6 +220,47 @@ def test_a_finished_draft_counts_when_the_money_runs_out(tmp_path: Path) -> None
     assert row["extra"]["status"] == "stopped" and row["score"]["correct"] and row["cost"] <= 0.3
 
 
+def test_an_answer_nobody_waits_for_is_stopped_at_the_provider(tmp_path: Path) -> None:
+    """A local model would go on writing for an hour, and the runner would wait for it."""
+    import asyncio
+    import time
+
+    from benchmark.gateway import Gateway, Meter
+    from harness.errors import LimitReached
+    from harness.models import Message, Purse, ask_in_time, connect
+
+    stopped = []
+
+    class Endless(StandIn):
+        async def _openai(self, request: Any) -> Any:
+            for _ in range(600):
+                await asyncio.sleep(0.1)
+                if await request.is_disconnected():
+                    stopped.append(True)
+                    break
+            return await super()._openai(request)
+
+    async def go() -> float:
+        async with Endless(worker([], "")) as s:
+            settings = Settings(ModelChoice(use="m", url="x"), "private", "m", PRICES["gemma4"], "", s.address + "/v1")
+            start = time.monotonic()
+            async with Gateway(settings) as gateway:
+                meter = gateway.meters["a"] = Meter(Purse(1))
+                model = connect(gateway.choice("a"))
+                with pytest.raises(LimitReached, match="time"):
+                    await ask_in_time(model, 1, "s", [Message("user", "hi")], [], Purse(1))
+                await meter.settle(settings.price)
+                assert meter.purse.spent > 0, "an answer that was given up on may still be billed"
+                assert not meter.failed, "giving up is not the provider's fault"
+            for _ in range(30):
+                await asyncio.sleep(0.1)
+                if stopped:
+                    break
+            return time.monotonic() - start
+
+    assert run(go()) < 15 and stopped
+
+
 def test_nothing_starts_without_a_limit_or_a_key(monkeypatch: Any, capsys: Any) -> None:
     monkeypatch.setattr(runs.guard, "install", lambda: None)
     for name in ("HARNESS_SPEND_LIMIT", "ANTHROPIC_API_KEY"):
@@ -264,7 +305,8 @@ def test_learning_runs_within_the_limit_and_feeds_setup_e(tmp_path: Path) -> Non
                 s.address,
             )
             record = runs.Record(place(tmp_path) / "runs.jsonl")
-            result = await teach(settings, record, 5, 1, 2)
+            result = await teach(settings, record, 5, 1, 2, None, 7)
+            assert "Write at most 7, the ones" in json.dumps(s.asked[0])
             assert [f.status for f in result.facts] == ["confirmed"]
             assert record.rows[0]["kind"] == "learning" and 0 < record.spent < 1
         t = task("b28")

@@ -24,7 +24,7 @@ from starlette.routing import Route
 
 from harness.config import ModelChoice
 from harness.errors import LimitReached, ModelError
-from harness.models import KEYS, PICTURE, URLS, Price, Purse, Usage, price_of, split
+from harness.models import HOUR, KEYS, PICTURE, URLS, Price, Purse, Usage, price_of, split
 from harness.tracing import Off, Span, usage_about
 
 UPSTREAM = {
@@ -91,13 +91,17 @@ class Meter:
                 self.purse.pay_for_lost(price, *self.open_call)
 
 
+class GaveUp(Exception):
+    """The setup no longer waits for this answer."""
+
+
 class Gateway:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.meters: dict[str, Meter] = {}
         self._server: uvicorn.Server | None = None
         self._task: asyncio.Task[None] | None = None
-        self._http = httpx.AsyncClient(timeout=httpx.Timeout(600, connect=30))
+        self._http = httpx.AsyncClient(timeout=httpx.Timeout(HOUR, connect=30))
         self.address = ""
 
     async def __aenter__(self) -> Gateway:
@@ -114,7 +118,7 @@ class Gateway:
 
     async def __aexit__(self, *_: object) -> None:
         if self._server and self._task:
-            self._server.should_exit = True
+            self._server.should_exit = self._server.force_exit = True
             with contextlib.suppress(asyncio.CancelledError):
                 await self._task
         await self._http.aclose()
@@ -174,19 +178,35 @@ class Gateway:
             sent = self._http.build_request("POST", url, json=body, headers=headers)
             meter.open_call = (size, most)
             span = meter.trace.child(s.model, "llm", {"messages": readable_request(body)})
-            answer = await self._http.send(sent, stream=True)
+            answer = await self._answer(sent, request)
         except BaseException as e:
             if meter.open_call and not isinstance(e, httpx.ConnectError | httpx.ConnectTimeout):
                 meter.purse.pay_for_lost(s.price, size, most)
             meter.open_call, meter.failed = None, f"no connection: {type(e).__name__}"
             meter.lock.release()
             meter.trace.child(s.model, "llm", {}).end(error=meter.failed)
+            if isinstance(e, GaveUp):
+                meter.failed = ""
+                return _error(499, "the setup gave up on this answer")
             if isinstance(e, httpx.HTTPError):
                 return _error(502, meter.failed)
             raise
         kind = answer.headers.get("content-type", "application/json")
         kept = {k: v for k, v in answer.headers.items() if k in ("retry-after", "request-id")}
         return StreamingResponse(self._pass_on(answer, meter, body, size, most, span), answer.status_code, kept, kind)
+
+    async def _answer(self, sent: httpx.Request, request: Request) -> httpx.Response:
+        """The provider's answer. When the setup has gone away meanwhile, the provider is told to stop."""
+        work = asyncio.create_task(self._http.send(sent, stream=True))
+        try:
+            while not work.done():
+                await asyncio.wait({work}, timeout=1)
+                if not work.done() and await request.is_disconnected():
+                    raise GaveUp
+            return work.result()
+        finally:
+            if not work.done():
+                work.cancel()
 
     async def _pass_on(
         self, answer: httpx.Response, meter: Meter, body: dict[str, Any], size: int, most: int, span: Span

@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from struct import pack
 from typing import Any
+from zlib import compress, crc32
 
 from .connect import Tool
 from .errors import HarnessError
-from .knowledge import doc_files
-from .models import Message, Purse, connect
+from .knowledge import DOCS_IN_FULL, doc_files
+from .models import Answer, Message, Purse, connect
 from .product import Product
 
 
@@ -115,50 +118,76 @@ def _ids(doc: Any, key: str) -> list[str]:
     return [i for v in doc for i in _ids(v, key)] if isinstance(doc, list) else []
 
 
+WORD = Tool(
+    "report_word",
+    "Report a word.",
+    {"type": "object", "properties": {"word": {"type": "string"}}, "required": ["word"]},
+)
+
+
 async def check_model(product: Product, name: str = "default") -> AsyncIterator[Line]:
-    """Asks the AI model for one small action and one look at a picture. This costs a little money."""
+    """Asks the AI model for the things the harness needs from it: a tool call, going on from a tool's answer, a prompt as
+    long as the real one, and a look at a picture. This costs a little money, or some time with a model on this machine."""
     if name not in product.config.models:
         yield Line(False, f"models.{name} is not in the config")
         return
     try:
         model = connect(product.config.models[name])
-        purse = Purse(0.25)
-        ping = Tool(
-            "report_word",
-            "Report a word.",
-            {"type": "object", "properties": {"word": {"type": "string"}}, "required": ["word"]},
-        )
+        purse, start = Purse(0.5), time.monotonic()
+
+        def cost() -> str:
+            return f"{time.monotonic() - start:.0f} s, ${purse.spent:.4f} so far"
+
+        talk = [Message("user", "Call report_word with the word ready.")]
+        reply = await model.ask("You test a connection.", talk, [WORD], purse)
+        calls = reply.message.calls
+        works = bool(calls) and calls[0].args.get("word") == "ready"
+        yield Line(works, f"{model.name} answers and calls tools", cost())
+        if works:
+            talk += [
+                reply.message,
+                Message("tool", answers=tuple(Answer(c.id, "Noted. The receipt number is 7391.") for c in calls)),
+            ]
+            talk.append(Message("user", "What is the receipt number? Answer with the number only."))
+            reply = await model.ask("You test a connection.", talk, [WORD], purse)
+            yield Line("7391" in reply.message.text, "It goes on from a tool's answer", cost())
+
+        docs = "\n\n".join(doc_files(product.config).values())[:DOCS_IN_FULL]
+        system = f"The code word is MARIGOLD.\n\n{docs}"
+        tools = [WORD, *product.offered_tools()]
         reply = await model.ask(
-            "You test a connection.", [Message("user", "Call report_word with the word ready.")], [ping], purse
+            system, [Message("user", "Call report_word with the code word from the first line.")], tools, purse
         )
-        yield Line(
-            bool(reply.message.calls) and reply.message.calls[0].args.get("word") == "ready",
-            f"{model.name} answers and calls tools",
-            f"${purse.spent:.4f}",
+        said = reply.message.text + "".join(str(c.args) for c in reply.message.calls)
+        whole = "marigold" in said.lower()
+        size = reply.usage.input + reply.usage.cache_read + reply.usage.cache_write
+        fix = (
+            ""
+            if whole
+            else ". The server may cut long prompts. For Ollama, start it with OLLAMA_CONTEXT_LENGTH=24576 or more"
         )
+        yield Line(whole, "It keeps the start of a prompt with all docs and actions", f"{size} tokens, {cost()}{fix}")
+
         if model.sees_images:
-            from struct import pack
-            from zlib import compress, crc32
-
-            def part(kind: bytes, data: bytes) -> bytes:
-                return pack(">I", len(data)) + kind + data + pack(">I", crc32(kind + data))
-
-            red = (
-                b"\x89PNG\r\n\x1a\n"
-                + part(b"IHDR", pack(">IIBBBBB", 64, 64, 8, 2, 0, 0, 0))
-                + part(b"IDAT", compress((b"\0" + b"\xff\0\0" * 64) * 64))
-                + part(b"IEND", b"")
-            )
-            reply = await model.ask(
-                "You test a connection.",
-                [Message("user", "Which colour is this picture? Answer with one word.", (red,))],
-                [],
-                purse,
-            )
-            yield Line(
-                "red" in reply.message.text.lower(), f"{model.name} sees pictures", f"${purse.spent:.4f} in total"
-            )
+            picture = Message("user", "Which colour is this picture? Answer with one word.", (_red(),))
+            reply = await model.ask("You test a connection.", [picture], [], purse)
+            yield Line("red" in reply.message.text.lower(), "It sees pictures", cost())
         else:
-            yield Line(None, f"{model.name} is set to work without pictures", "it gets written descriptions")
+            yield Line(
+                None,
+                "It is set to work without pictures",
+                "it gets written descriptions. `sees_images: true` changes that",
+            )
+        await model.close()
     except HarnessError as e:
         yield Line(False, f"models.{name}", str(e))
+
+
+def _red() -> bytes:
+    """A small red picture."""
+
+    def part(kind: bytes, data: bytes) -> bytes:
+        return pack(">I", len(data)) + kind + data + pack(">I", crc32(kind + data))
+
+    head = part(b"IHDR", pack(">IIBBBBB", 64, 64, 8, 2, 0, 0, 0))
+    return b"\x89PNG\r\n\x1a\n" + head + part(b"IDAT", compress((b"\0" + b"\xff\0\0" * 64) * 64)) + part(b"IEND", b"")

@@ -47,10 +47,13 @@ def _wrap(link: McpConnection, tool: Tool) -> Any:
 
 
 def _model(job: Job) -> Any:
+    wait = job.minutes * 60  # one slow answer may take all the time there is
     if job.dialect == "anthropic":
         from langchain_anthropic import ChatAnthropic
 
-        return ChatAnthropic(model=job.model, base_url=job.address, api_key="gateway", max_retries=4, max_tokens=16000)
+        return ChatAnthropic(
+            model=job.model, base_url=job.address, api_key="gateway", max_retries=4, max_tokens=16000, timeout=wait
+        )
     from langchain_openai import ChatOpenAI
 
     return ChatOpenAI(
@@ -58,6 +61,7 @@ def _model(job: Job) -> Any:
         base_url=job.address,
         api_key="gateway",
         max_retries=4,
+        timeout=wait,
         use_responses_api=job.dialect == "responses",
     )
 

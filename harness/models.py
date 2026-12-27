@@ -93,6 +93,7 @@ PRICES = {
 }
 
 
+HOUR = 3600.0
 PICTURE = 4784  # the most tokens a picture can take, on current Claude models
 
 
@@ -395,7 +396,9 @@ class OpenAI:
         self.name, self._choice, self._price, self._provider = name, choice, price, provider
         sees = provider != "private" and not (provider == "ollama" and name.split(":")[0] in BLIND)
         self.sees_images = choice.sees_images if choice.sees_images is not None else sees
-        self._client = AsyncOpenAI(api_key=key, base_url=url, max_retries=4)
+        # A model on one's own machine can take very long for one answer. `limits.minutes` still ends the wait.
+        wait = {"timeout": HOUR} if provider == "private" else {}
+        self._client = AsyncOpenAI(api_key=key, base_url=url, max_retries=4, **wait)
 
     async def close(self) -> None:
         await self._client.close()

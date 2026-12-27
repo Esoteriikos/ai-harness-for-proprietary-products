@@ -60,7 +60,7 @@ The floor planner is a made-up product with its own SDK, file format, words and 
 | `harness accept ID`, `reject ID` | Decides about a finished draft |
 | `harness undo` | Takes back the last accepted change, byte for byte. `--interrupted` puts back the version from before a write that a crash cut off |
 
-All settings are in [docs/config.md](docs/config.md).
+All settings are in [docs/config.md](docs/config.md). To keep everything on your own machine, see [docs/local-models.md](docs/local-models.md).
 
 ## Design
 

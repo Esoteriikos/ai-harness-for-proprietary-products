@@ -4,6 +4,10 @@ import { createMCPClient } from "@ai-sdk/mcp";
 import { Experimental_StdioMCPTransport as Stdio } from "@ai-sdk/mcp/mcp-stdio";
 import { createOpenAI } from "@ai-sdk/openai";
 import { BuiltInAgent } from "@copilotkit/runtime/v2";
+import { Agent, setGlobalDispatcher } from "undici";
+
+// Node gives up on an answer after five minutes. A model on this machine can need longer, and the runner keeps the time.
+setGlobalDispatcher(new Agent({ headersTimeout: 0, bodyTimeout: 0 }));
 
 let text = "";
 for await (const part of process.stdin) text += part;

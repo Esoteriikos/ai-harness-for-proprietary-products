@@ -102,12 +102,12 @@ async def _check(args: argparse.Namespace) -> int:
 
 def _print(line: Any) -> bool:
     mark = {True: "ok  ", False: "FAIL", None: "note"}[line.ok]
-    print(f"  {mark}  {line.what}{f': {line.detail}' if line.detail else ''}")
+    print(f"  {mark}  {line.what}{f': {line.detail}' if line.detail else ''}", flush=True)
     return line.ok is not False
 
 
 def _say(kind: str, text: str) -> None:
-    print(f"  {kind:>10}  " + text.strip().replace("\n", "\n" + " " * 14))
+    print(f"  {kind:>10}  " + text.strip().replace("\n", "\n" + " " * 14), flush=True)
 
 
 async def _learn(args: argparse.Namespace) -> int:

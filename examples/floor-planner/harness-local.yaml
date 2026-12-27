@@ -1,0 +1,40 @@
+# The floor planner with a model on this machine, through Ollama. See docs/local-models.md.
+product:
+  connect: mcp
+  command: node floor-planner-server.js
+  document: demo
+  see: get_design
+  picture: export_image
+  draft: copy_design
+  actions:
+    - add_room
+    - change_room
+    - move_room
+    - resize_room
+    - move_wall
+    - remove_room
+    - add_door
+    - change_door
+    - remove_door
+    - add_window
+    - change_window
+    - remove_window
+    - add_furniture
+    - move_furniture
+    - remove_furniture
+  helpers: [place_next_to, align, find_free_space]
+
+models:
+  default: { use: "qwen3.5:4b", url: http://127.0.0.1:11434/v1, effort: none, sees_images: true, max_output_tokens: 3000 }
+
+checks:
+  - { run: validate_design, must_pass: true }
+
+work:
+  max_repairs: 5
+  look_at_result: true
+
+knowledge:
+  docs: [docs/]
+
+limits: { per_request: 1.00, minutes: 60 }

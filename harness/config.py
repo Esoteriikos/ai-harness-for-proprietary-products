@@ -117,6 +117,7 @@ class Knowledge(Part):
     use_learned: bool = True
     budget: Annotated[float, Field(gt=0, description="US dollars that `harness learn` may spend")] = 2.0
     minutes: Annotated[float, Field(gt=0)] = 30
+    statements: Annotated[int, Field(ge=1, le=300, description="The most statements `harness learn` tests")] = 100
 
 
 class Observe(Part):

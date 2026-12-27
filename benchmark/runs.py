@@ -297,6 +297,7 @@ def choice(args: argparse.Namespace) -> ModelChoice:
         effort=args.effort,
         price=price,
         max_output_tokens=args.max_output_tokens,
+        sees_images=True if args.pictures else None,
     )
 
 
@@ -304,6 +305,7 @@ def model_options(args: argparse.Namespace) -> str:
     """The options that name the model and its settings, for the next command."""
     out = [f"--model {args.model}", f"--effort {args.effort}"]
     out += [f"--url {args.url}"] if args.url else []
+    out += ["--pictures"] if args.pictures else []
     out += [f"--key-env {args.key_env}"] if args.key_env else []
     out += [f"--price {args.price[0]:g} {args.price[1]:g}"] if args.price else []
     out += [f"--max-output-tokens {args.max_output_tokens}"] if args.max_output_tokens != 16000 else []
@@ -348,6 +350,7 @@ def add_model_options(p: argparse.ArgumentParser) -> None:
         metavar=("IN", "OUT"),
         help="US dollars per million tokens, for a model whose price is not known",
     )
+    p.add_argument("--pictures", action="store_true", help="the model on a private server can see pictures")
     p.add_argument("--langsmith", action="store_true", help="also send a trace of every run to LangSmith")
     p.add_argument("--max-output-tokens", type=int, default=16000)
     p.add_argument(

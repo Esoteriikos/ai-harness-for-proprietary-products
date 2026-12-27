@@ -6,16 +6,15 @@ import asyncio
 import json
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
-
-import jsonschema
 
 from .changes import Change, describe
 from .config import Config
 from .connect import Tool
 from .draft import Draft
 from .errors import LimitReached, ModelError
+from .inputs import bad_input, tidy_for
 from .knowledge import DOCS_IN_FULL, doc_files, learned, render_learned
 from .models import Answer, Message, Model, Purse, Usage, ask_in_time, connect
 from .product import Finding, Product
@@ -309,11 +308,13 @@ class Worker:
         answers: list[Answer] = []
         status = reason = ""
         acted = False
-        for call in message.calls:
+        every = [*OWN, *self.product.offered_tools()]
+        for sent in message.calls:
+            call = replace(sent, args=tidy_for(every, sent.name, sent.args))
             if status:
                 answers.append(Answer(call.id, "Not run, because the work has ended.", error=True))
                 continue
-            if wrong := self._bad_input(call.name, call.args):
+            if wrong := bad_input(OWN, call.name, call.args):
                 answers.append(Answer(call.id, wrong, error=True))
             elif call.name == PLAN.name and self.config.work.plan:
                 self.state.plan = call.args
@@ -371,13 +372,6 @@ class Worker:
             note = self._rules(findings)
             self.report("rules", note)
         return Message("tool", note, answers=tuple(answers)), status, reason
-
-    @staticmethod
-    def _bad_input(name: str, args: dict[str, Any]) -> str:
-        """What is wrong with the input of one of the harness's own tools. The product's are checked where they run."""
-        tool = next((t for t in (PLAN, FINISH, IMPOSSIBLE, READ, VIEW, DOCS) if t.name == name), None)
-        wrong = [e.message for e in jsonschema.Draft202012Validator(tool.schema).iter_errors(args)] if tool else []
-        return f"`{name}` was not run: {'; '.join(wrong[:3])}." if wrong else ""
 
     async def _read(self, ids: list[str]) -> str:
         doc = await self.product.see(self.draft.copy)
@@ -471,6 +465,9 @@ class Worker:
         if other and self.state.repairs == 3:
             self.model = Traced(connect(other), self.trace) if self._traces else connect(other)
             self.report("model", f"{self.model.name} takes over")
+
+
+OWN = (PLAN, FINISH, IMPOSSIBLE, READ, VIEW, DOCS)
 
 
 def tracer(config: Config) -> LangSmith | None:
