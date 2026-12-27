@@ -30,7 +30,7 @@ All tools can be named: `draft: { copy: copy_design, save: save_design, restore:
 
 ## `model` and `models`
 
-`model: claude` is enough. `claude`, `openai`, `gemini` and `ollama` stand for a current model of each provider. Any other is written `provider/model-id`, with `anthropic`, `openai`, `gemini`, `openrouter` or `ollama` as the provider. `ollama` means the models that Ollama hosts, such as `ollama/deepseek-v4.1-flash`. A model on your own machine is a private one: `{ use: gemma4, url: http://localhost:11434/v1, sees_images: true }`.
+`model: claude` is enough. `claude`, `openai`, `gemini` and `ollama` stand for a current model of each provider. Any other is written `provider/model-id`, with `anthropic`, `openai`, `gemini`, `openrouter` or `ollama` as the provider. `ollama` means the models that Ollama hosts, such as `ollama/deepseek-v4.1-flash`. A model on your own machine is a private one: `{ use: "qwen3.5:4b", url: http://localhost:11434/v1, effort: none }`. Give Ollama room for the docs with `OLLAMA_CONTEXT_LENGTH=24576`.
 
 ```yaml
 models:
@@ -45,7 +45,7 @@ models:
 | `url` | A private server that speaks one of OpenAI's formats |
 | `format` | `chat` or `responses`. OpenAI itself is reached with `responses`, every other server with `chat` |
 | `key_env` | The variable that holds the key. The defaults are `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` and `OLLAMA_API_KEY`. A `.env` file in the current folder or next to the config is read too |
-| `effort` | `low` to `max`, for models that have it |
+| `effort` | `low` to `max`, for models that have it. `none` turns thinking off for models outside Anthropic, which helps on a slow machine |
 | `sees_images` | `false` sends written descriptions instead of pictures |
 | `price` | `[in, out]` in US dollars per million tokens, for a model whose price the harness does not know |
 

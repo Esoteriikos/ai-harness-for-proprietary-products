@@ -11,6 +11,7 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -329,7 +330,7 @@ def spending_limit(given: float | None) -> float:
 
 
 def record_path(name: str, c: ModelChoice) -> Path:
-    model = c.use.split("/")[-1] or "private"
+    model = re.sub(r"[^\w.-]", "-", c.use.split("/")[-1]) or "private"  # some names have a colon, which Windows refuses
     return ROOT / "results" / f"{name}-{model}" / "runs.jsonl"
 
 
@@ -339,7 +340,7 @@ def add_model_options(p: argparse.ArgumentParser) -> None:
     )
     p.add_argument("--url", help="address of a private server that speaks the OpenAI chat format")
     p.add_argument("--key-env", help="name of the environment variable with the key")
-    p.add_argument("--effort", default="medium", choices=["low", "medium", "high", "xhigh", "max"])
+    p.add_argument("--effort", default="medium", choices=["none", "low", "medium", "high", "xhigh", "max"])
     p.add_argument(
         "--price",
         nargs=2,

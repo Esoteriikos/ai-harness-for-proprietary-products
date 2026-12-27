@@ -27,7 +27,7 @@ class ModelChoice(Part):
         None, description="Which of OpenAI's two formats a server speaks"
     )
     key_env: str | None = Field(None, description="Name of the environment variable that holds the key")
-    effort: Literal["low", "medium", "high", "xhigh", "max"] | None = None
+    effort: Literal["none", "low", "medium", "high", "xhigh", "max"] | None = None
     max_output_tokens: Annotated[int, Field(ge=256)] = 16000
     sees_images: bool | None = None
     price: tuple[float, float] | None = Field(None, description="US dollars per million tokens, in and out")
