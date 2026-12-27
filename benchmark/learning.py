@@ -27,7 +27,13 @@ from .setups.common import PLANNER, product_config
 
 
 async def teach(
-    settings: Settings, record: Record, limit: float, budget: float, minutes: float, traces: LangSmith | None = None
+    settings: Settings,
+    record: Record,
+    limit: float,
+    budget: float,
+    minutes: float,
+    traces: LangSmith | None = None,
+    statements: int = 100,
 ) -> Learned:
     left = limit - record.spent
     if left < budget:
@@ -40,6 +46,7 @@ async def teach(
     shutil.copytree(PLANNER / "designs", folder / "designs")
     config = product_config(folder / "designs")
     config.product.document = "demo"
+    config.knowledge.statements = statements
     config.knowledge.learned = f".harness/learning-{key[:12]}"
     here = config.inside(config.knowledge.learned)
     try:
@@ -105,7 +112,15 @@ def main(argv: list[str] | None = None) -> int:
         c = choice(args)
         path: Path = record_path(args.name, c)
         result = asyncio.run(
-            teach(Settings.of(c), Record(path), spending_limit(args.limit), args.budget, args.minutes, langsmith(args))
+            teach(
+                Settings.of(c),
+                Record(path),
+                spending_limit(args.limit),
+                args.budget,
+                args.minutes,
+                langsmith(args),
+                args.statements,
+            )
         )
     except HarnessError as e:
         print(e, file=sys.stderr)

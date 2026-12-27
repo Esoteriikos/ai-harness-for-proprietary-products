@@ -264,7 +264,8 @@ def test_learning_runs_within_the_limit_and_feeds_setup_e(tmp_path: Path) -> Non
                 s.address,
             )
             record = runs.Record(place(tmp_path) / "runs.jsonl")
-            result = await teach(settings, record, 5, 1, 2)
+            result = await teach(settings, record, 5, 1, 2, None, 7)
+            assert "Write at most 7, the ones" in json.dumps(s.asked[0])
             assert [f.status for f in result.facts] == ["confirmed"]
             assert record.rows[0]["kind"] == "learning" and 0 < record.spent < 1
         t = task("b28")
