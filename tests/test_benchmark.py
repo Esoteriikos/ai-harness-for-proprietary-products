@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -51,6 +52,11 @@ def task(name: str) -> dict[str, Any]:
     return dict(json.loads((runs.TASKS / f"{name}.json").read_text(encoding="utf8")))
 
 
+def place(tmp_path: Path) -> Path:
+    """Where a test keeps its runs. The name also names a folder for raw logs, which tests in parallel must not share."""
+    return tmp_path / f"stand-in-{hashlib.sha256(str(tmp_path).encode()).hexdigest()[:12]}"
+
+
 def play(
     tmp_path: Path,
     setups: list[str],
@@ -72,14 +78,14 @@ def play(
                 "the-real-key",
                 s.address + ("" if dialect == "anthropic" else "/v1"),
             )
-            record = runs.Record(tmp_path / "stand-in" / "runs.jsonl")
+            record = runs.Record(place(tmp_path) / "runs.jsonl")
             await runs.Runner(record, settings, limit, per_run, 2, 2, None).run(setups, tasks, tries)
             return record, s
 
     try:
         return run(go())
     finally:
-        shutil.rmtree(ROOT / "results" / "raw" / "stand-in", ignore_errors=True)
+        shutil.rmtree(ROOT / "results" / "raw" / place(tmp_path).name, ignore_errors=True)
 
 
 @pytest.mark.parametrize("dialect", ["anthropic", "openai"])
@@ -246,14 +252,14 @@ def test_learning_runs_within_the_limit_and_feeds_setup_e(tmp_path: Path) -> Non
                 "k",
                 s.address,
             )
-            record = runs.Record(tmp_path / "stand-in" / "runs.jsonl")
+            record = runs.Record(place(tmp_path) / "runs.jsonl")
             result = await teach(settings, record, 5, 1, 2)
             assert [f.status for f in result.facts] == ["confirmed"]
             assert record.rows[0]["kind"] == "learning" and 0 < record.spent < 1
         t = task("b28")
         async with StandIn(worker(BACK_DOOR, "")) as s:
             settings.upstream = s.address
-            facts = tmp_path / "stand-in" / "knowledge" / "facts.json"
+            facts = place(tmp_path) / "knowledge" / "facts.json"
             await runs.Runner(record, settings, 5, 1, 2, 1, facts).run(["E", "E-learning"], [t], 1)
             assert [r["score"]["correct"] for r in record.rows[1:]] == [True, True]
             told = [
@@ -262,7 +268,7 @@ def test_learning_runs_within_the_limit_and_feeds_setup_e(tmp_path: Path) -> Non
             assert told.count(True) == told.count(False) == 3
 
     run(go())
-    shutil.rmtree(ROOT / "results" / "raw" / "stand-in", ignore_errors=True)
+    shutil.rmtree(ROOT / "results" / "raw" / place(tmp_path).name, ignore_errors=True)
 
 
 def test_usage_is_read_from_whole_and_streamed_answers() -> None:
