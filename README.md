@@ -35,7 +35,7 @@ Check the setup. This needs no key and prints one line for each thing the harnes
 uv run harness check -c harness-smallest.yaml
 ```
 
-Set `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY`, and name the model in the config. Then teach the harness the product and ask for something:
+Set `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` or `OLLAMA_API_KEY` in your terminal or in a `.env` file, and name the model in the config. Then teach the harness the product and ask for something:
 
 ```
 uv run harness learn -c harness.yaml

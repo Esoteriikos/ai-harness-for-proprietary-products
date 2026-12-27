@@ -53,7 +53,13 @@ def _model(job: Job) -> Any:
         return ChatAnthropic(model=job.model, base_url=job.address, api_key="gateway", max_retries=4, max_tokens=16000)
     from langchain_openai import ChatOpenAI
 
-    return ChatOpenAI(model=job.model, base_url=job.address, api_key="gateway", max_retries=4, use_responses_api=False)
+    return ChatOpenAI(
+        model=job.model,
+        base_url=job.address,
+        api_key="gateway",
+        max_retries=4,
+        use_responses_api=job.dialect == "responses",
+    )
 
 
 def _files() -> list[tuple[str, bytes]]:

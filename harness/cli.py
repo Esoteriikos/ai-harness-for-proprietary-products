@@ -12,6 +12,7 @@ from . import draft as drafts
 from .changes import describe
 from .checkup import check_model, checkup
 from .config import Config, load
+from .env import load_env
 from .errors import HarnessError
 from .knowledge import facts_file
 from .learn import learn
@@ -26,6 +27,7 @@ def main(argv: list[str] | None = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf8", errors="replace")
     args = _parser().parse_args(argv)
+    load_env(Path.cwd(), Path(args.config).resolve().parent)
     try:
         return asyncio.run(args.run(args))
     except HarnessError as e:

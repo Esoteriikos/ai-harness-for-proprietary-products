@@ -30,7 +30,7 @@ All tools can be named: `draft: { copy: copy_design, save: save_design, restore:
 
 ## `model` and `models`
 
-`model: claude` is enough. `claude`, `openai` and `gemini` stand for a current model of each provider. Any other is written `provider/model-id`, with `anthropic`, `openai`, `gemini` or `openrouter` as the provider.
+`model: claude` is enough. `claude`, `openai`, `gemini` and `ollama` stand for a current model of each provider. Any other is written `provider/model-id`, with `anthropic`, `openai`, `gemini`, `openrouter` or `ollama` as the provider. `ollama` means the models that Ollama hosts, such as `ollama/deepseek-v4.1-flash`. A model on your own machine is a private one: `{ use: gemma4, url: http://localhost:11434/v1, sees_images: true }`.
 
 ```yaml
 models:
@@ -42,8 +42,9 @@ models:
 | Setting | Meaning |
 |---|---|
 | `use` | A short name or `provider/model-id` |
-| `url` | A server that speaks the OpenAI chat format |
-| `key_env` | The variable that holds the key. The defaults are `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` and `OPENROUTER_API_KEY` |
+| `url` | A private server that speaks one of OpenAI's formats |
+| `format` | `chat` or `responses`. OpenAI itself is reached with `responses`, every other server with `chat` |
+| `key_env` | The variable that holds the key. The defaults are `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` and `OLLAMA_API_KEY`. A `.env` file in the current folder or next to the config is read too |
 | `effort` | `low` to `max`, for models that have it |
 | `sees_images` | `false` sends written descriptions instead of pictures |
 | `price` | `[in, out]` in US dollars per million tokens, for a model whose price the harness does not know |
@@ -85,5 +86,19 @@ A checker may answer with a list of problems, with an object that holds such a l
 |---|---|---|
 | `per_request` | `1.00` | US dollars for one request. Before each call the harness works out the most it could cost, and does not make a call that might go over |
 | `minutes` | `15` | The time for one request |
+
+## `observe`
+
+```yaml
+observe: { langsmith: true, project: my-product, content: false }
+```
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `langsmith` | `false` | Sends a trace of each request to LangSmith: every model call with its tokens and cost, and every action with what it changed. Needs `LANGSMITH_API_KEY` and `uv sync --extra langsmith` |
+| `project` | `harness` | The LangSmith project |
+| `content` | `true` | `false` sends sizes, tokens, cost and times, and none of the text. Pictures are never sent |
+
+LangSmith is an outside service, so tracing stays off until the config asks for it. A trace that cannot be sent does not stop the work. `LANGSMITH_ENDPOINT` chooses another region.
 
 Progress and accepted changes are kept in `.harness/work.db` next to the config.

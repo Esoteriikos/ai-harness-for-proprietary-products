@@ -65,6 +65,7 @@ class StandIn:
             routes=[
                 Route("/v1/messages", self._anthropic, methods=["POST"]),
                 Route("/v1/chat/completions", self._openai, methods=["POST"]),
+                Route("/v1/responses", self._responses, methods=["POST"]),
             ]
         )
         s = socket.socket()
@@ -187,5 +188,95 @@ class StandIn:
             yield f"data: {json.dumps({**chunk, 'choices': [{'index': 0, 'delta': delta, 'finish_reason': None}]})}\n\n"
             yield f"data: {json.dumps({**chunk, 'choices': [{'index': 0, 'delta': {}, 'finish_reason': finish}]})}\n\n"
             yield f"data: {json.dumps({**chunk, 'choices': [], 'usage': usage})}\n\ndata: [DONE]\n\n"
+
+        return StreamingResponse(events(), media_type="text/event-stream")
+
+    async def _responses(self, request: Request) -> Response:
+        """OpenAI's own format. Like the real server it refuses what does not belong there."""
+        body = await request.json()
+        self.asked.append(body)
+        self.keys.add(request.headers.get("authorization", ""))
+        if wrong := {"messages", "max_tokens", "max_completion_tokens", "reasoning_effort"} & body.keys():
+            return JSONResponse({"error": {"message": f"unknown {wrong}", "type": "invalid_request_error"}}, 400)
+        items = body["input"] if isinstance(body["input"], list) else []
+        ours = ["function_call", "reasoning"]
+        kinds = [i.get("type") in ours or i.get("role") == "assistant" for i in items]
+        turn = sum(now and not before for before, now in zip([False, *kinds], kinds, strict=False))
+        text, calls = self.brain(body, turn, [t["name"] for t in body.get("tools", []) if t.get("name")])
+        n = len(self.asked)
+        out: list[dict[str, Any]] = [
+            {"type": "reasoning", "id": f"rs_{n}", "summary": [], "encrypted_content": "secret"}
+        ]
+        if text:
+            out.append(
+                {
+                    "type": "message",
+                    "id": f"msg_{n}",
+                    "role": "assistant",
+                    "status": "completed",
+                    "content": [{"type": "output_text", "text": text, "annotations": [], "logprobs": []}],
+                }
+            )
+        out += [
+            {
+                "type": "function_call",
+                "id": f"fc_{n}_{i}",
+                "call_id": f"call_{n}_{i}",
+                "name": c,
+                "arguments": json.dumps(a),
+                "status": "completed",
+            }
+            for i, (c, a) in enumerate(calls)
+        ]
+        usage = {
+            "input_tokens": self.tokens[0],
+            "input_tokens_details": {"cached_tokens": 100, "cache_write_tokens": 0},
+            "output_tokens": self.tokens[1],
+            "output_tokens_details": {"reasoning_tokens": 10},
+            "total_tokens": sum(self.tokens),
+        }
+        whole = {
+            "id": f"resp_{n}", "object": "response", "created_at": 1, "model": body["model"], "status": "completed", "output": out, "usage": usage, "error": None, "incomplete_details": None,
+            "instructions": None, "metadata": {}, "parallel_tool_calls": True, "temperature": 1.0, "tool_choice": "auto", "tools": [], "top_p": 1.0,
+        }  # fmt: skip
+        if not body.get("stream"):
+            return JSONResponse(whole)
+
+        async def events() -> AsyncIterator[str]:
+            count = 0
+
+            def event(kind: str, **data: Any) -> str:
+                nonlocal count
+                count += 1
+                return f"event: {kind}\ndata: {json.dumps({'type': kind, 'sequence_number': count, **data})}\n\n"
+
+            yield event("response.created", response={**whole, "status": "in_progress", "output": [], "usage": None})
+            for i, item in enumerate(out):
+                empty = (
+                    {"content": []}
+                    if item["type"] == "message"
+                    else {"arguments": ""}
+                    if item["type"] == "function_call"
+                    else {}
+                )
+                yield event("response.output_item.added", output_index=i, item={**item, **empty})
+                if item["type"] == "message":
+                    yield event(
+                        "response.output_text.delta",
+                        item_id=item["id"],
+                        output_index=i,
+                        content_index=0,
+                        delta=text,
+                        logprobs=[],
+                    )
+                elif item["type"] == "function_call":
+                    yield event(
+                        "response.function_call_arguments.delta",
+                        item_id=item["id"],
+                        output_index=i,
+                        delta=item["arguments"],
+                    )
+                yield event("response.output_item.done", output_index=i, item=item)
+            yield event("response.completed", response=whole)
 
         return StreamingResponse(events(), media_type="text/event-stream")

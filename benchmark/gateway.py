@@ -25,6 +25,7 @@ from starlette.routing import Route
 from harness.config import ModelChoice
 from harness.errors import LimitReached, ModelError
 from harness.models import KEYS, PICTURE, URLS, Price, Purse, Usage, price_of, split
+from harness.tracing import Off, Span, usage_about
 
 UPSTREAM = {
     "anthropic": "https://api.anthropic.com",
@@ -61,7 +62,10 @@ class Settings:
 
     @property
     def dialect(self) -> str:
-        return "anthropic" if self.provider == "anthropic" else "openai"
+        """How the setups talk: Anthropic's format, OpenAI's Responses, or the chat format that all others speak."""
+        if self.provider == "anthropic":
+            return "anthropic"
+        return self.choice.format or ("responses" if self.provider == "openai" else "chat")
 
 
 @dataclass
@@ -72,6 +76,7 @@ class Meter:
     log: list[dict[str, Any]] = field(default_factory=list)
     stopped: str = ""
     failed: str = ""  # why the provider did not answer the latest call, or nothing when it did
+    trace: Span = field(default_factory=Off)
     open_call: tuple[int, int] | None = None  # the size of a call that is still running
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
@@ -125,6 +130,7 @@ class Gateway:
         return ModelChoice(
             use=use,
             url=self.url(run),
+            format=None if s.dialect == "anthropic" else s.dialect,
             price=(s.price.input, s.price.output),
             effort=s.choice.effort,
             max_output_tokens=s.choice.max_output_tokens,
@@ -134,7 +140,9 @@ class Gateway:
     async def _handle(self, request: Request) -> Response:
         s, meter = self.settings, self.meters.get(request.path_params["run"])
         path = request.path_params["rest"].removeprefix("v1/")
-        if meter is None or path not in ("messages", "chat/completions"):
+        if meter is None or path != {"anthropic": "messages", "responses": "responses"}.get(
+            s.dialect, "chat/completions"
+        ):
             return _error(404, "unknown address")
         body = json.loads(await request.body())
         self._same_settings(body)
@@ -148,9 +156,11 @@ class Gateway:
                 meter.stopped = e.message
                 meter.lock.release()
                 return _error(402, e.message)
-            body["max_tokens" if s.dialect == "anthropic" or s.provider == "private" else "max_completion_tokens"] = (
-                most
-            )
+            if s.dialect == "responses":
+                body["max_output_tokens"] = most
+            else:
+                old = s.dialect == "anthropic" or s.provider == "private"
+                body["max_tokens" if old else "max_completion_tokens"] = most
             if s.dialect == "anthropic":
                 url = f"{s.upstream}/v1/messages"
                 headers = {
@@ -160,24 +170,26 @@ class Gateway:
                 if beta := request.headers.get("anthropic-beta"):
                     headers["anthropic-beta"] = beta
             else:
-                url, headers = f"{s.upstream}/chat/completions", {"authorization": f"Bearer {s.key or 'none'}"}
+                url, headers = f"{s.upstream}/{path}", {"authorization": f"Bearer {s.key or 'none'}"}
             sent = self._http.build_request("POST", url, json=body, headers=headers)
             meter.open_call = (size, most)
+            span = meter.trace.child(s.model, "llm", {"messages": readable_request(body)})
             answer = await self._http.send(sent, stream=True)
         except BaseException as e:
             if meter.open_call and not isinstance(e, httpx.ConnectError | httpx.ConnectTimeout):
                 meter.purse.pay_for_lost(s.price, size, most)
             meter.open_call, meter.failed = None, f"no connection: {type(e).__name__}"
             meter.lock.release()
+            meter.trace.child(s.model, "llm", {}).end(error=meter.failed)
             if isinstance(e, httpx.HTTPError):
                 return _error(502, meter.failed)
             raise
         kind = answer.headers.get("content-type", "application/json")
         kept = {k: v for k, v in answer.headers.items() if k in ("retry-after", "request-id")}
-        return StreamingResponse(self._pass_on(answer, meter, body, size, most), answer.status_code, kept, kind)
+        return StreamingResponse(self._pass_on(answer, meter, body, size, most, span), answer.status_code, kept, kind)
 
     async def _pass_on(
-        self, answer: httpx.Response, meter: Meter, body: dict[str, Any], size: int, most: int
+        self, answer: httpx.Response, meter: Meter, body: dict[str, Any], size: int, most: int, span: Span
     ) -> AsyncIterator[bytes]:
         parts: list[bytes] = []
         whole = False
@@ -214,13 +226,17 @@ class Gateway:
                     "answer": data.decode(errors="replace")[-20_000:],
                 }
             )
+            answered = {"answer": data.decode(errors="replace")[-20_000:]}
+            error = None if answer.status_code < 400 else f"HTTP {answer.status_code}"
+            cost = usage.cost(self.settings.price)
+            span.end(answered, error, usage_about(self.settings.provider, self.settings.model, usage, cost))
             meter.open_call = None
             meter.lock.release()
 
     def _same_settings(self, body: dict[str, Any]) -> None:
         s = self.settings
         body["model"] = s.model
-        for name in (*SAMPLING, "max_tokens", "max_completion_tokens", "reasoning_effort"):
+        for name in (*SAMPLING, "max_tokens", "max_completion_tokens", "max_output_tokens", "reasoning_effort"):
             body.pop(name, None)
         if s.dialect == "anthropic":
             body["output_config"] = {
@@ -237,12 +253,34 @@ class Gateway:
                 body["tool_choice"] = {"type": "auto"}
             if "haiku-4-5" not in s.model:
                 body["thinking"] = {"type": "adaptive"}
+        elif s.dialect == "responses":
+            if s.choice.effort:
+                body["reasoning"] = {**(body.get("reasoning") or {}), "effort": s.choice.effort}
         else:
+            if s.provider == "ollama":
+                body.pop("tool_choice", None)  # its server does not know it
             body["messages"] = pictures_as_messages(body.get("messages", []))
             if s.choice.effort:
                 body["reasoning_effort"] = s.choice.effort
             if body.get("stream"):
                 body["stream_options"] = {"include_usage": True}
+
+
+def readable_request(body: dict[str, Any]) -> list[Any]:
+    """The last messages of a request, for a trace. Pictures are named, not sent."""
+
+    def short(v: Any) -> Any:
+        if isinstance(v, str):
+            return "(a picture)" if v.startswith(PICTURES) else v
+        if isinstance(v, dict):
+            return {k: short(x) for k, x in v.items()}
+        return [short(x) for x in v] if isinstance(v, list) else v
+
+    said = body.get("messages") or body.get("input") or []
+    said = said if isinstance(said, list) else [{"role": "user", "content": said}]
+    system = body.get("system") or body.get("instructions")
+    first = [{"role": "system", "content": system}] if system and len(said) <= 2 else []
+    return [short(m) for m in [*first, *said[-6:]]]
 
 
 def _error(status: int, text: str) -> JSONResponse:
@@ -310,11 +348,12 @@ def read_usage(data: bytes, dialect: str) -> Usage | None:
     seen: dict[str, int] = {}
     for e in events:
         for u in (
+            (e.get("response") or {}).get("usage") if isinstance(e.get("response"), dict) else None,
             e.get("usage"),
             (e.get("message") or {}).get("usage") if isinstance(e.get("message"), dict) else None,
         ):
             if isinstance(u, dict):
-                if details := u.get("prompt_tokens_details"):
+                if details := u.get("prompt_tokens_details") or u.get("input_tokens_details"):
                     seen["cached"] = details.get("cached_tokens") or 0
                     seen["written"] = details.get("cache_write_tokens") or 0
                 seen |= {k: v for k, v in u.items() if isinstance(v, int)}
@@ -327,7 +366,8 @@ def read_usage(data: bytes, dialect: str) -> Usage | None:
             seen.get("cache_read_input_tokens", 0),
             seen.get("cache_creation_input_tokens", 0),
         )
-    if "completion_tokens" not in seen:
+    into, out = ("input_tokens", "output_tokens") if dialect == "responses" else ("prompt_tokens", "completion_tokens")
+    if out not in seen:
         return None
     cached, written = seen.get("cached", 0), seen.get("written", 0)
-    return Usage(seen.get("prompt_tokens", 0) - cached - written, seen["completion_tokens"], cached, written)
+    return Usage(seen.get(into, 0) - cached - written, seen[out], cached, written)

@@ -22,12 +22,18 @@ dependencies = [
     { name = "pyyaml" },
 ]
 
+[package.optional-dependencies]
+langsmith = [
+    { name = "langsmith" },
+]
+
 [package.dev-dependencies]
 benchmark = [
     { name = "deepagents" },
     { name = "httpx" },
     { name = "langchain-anthropic" },
     { name = "langchain-openai" },
+    { name = "langsmith" },
     { name = "starlette" },
     { name = "uvicorn" },
 ]
@@ -44,11 +50,13 @@ requires-dist = [
     { name = "anthropic", specifier = ">=1.0" },
     { name = "jmespath", specifier = ">=1.0" },
     { name = "jsonschema", specifier = ">=4.25" },
+    { name = "langsmith", marker = "extra == 'langsmith'", specifier = ">=0.18" },
     { name = "mcp", specifier = ">=2.4.1" },
     { name = "openai", specifier = ">=2.0" },
     { name = "pydantic", specifier = ">=2.12" },
     { name = "pyyaml", specifier = ">=6.0" },
 ]
+provides-extras = ["langsmith"]
 
 [package.metadata.requires-dev]
 benchmark = [
@@ -56,6 +64,7 @@ benchmark = [
     { name = "httpx" },
     { name = "langchain-anthropic" },
     { name = "langchain-openai" },
+    { name = "langsmith", specifier = ">=0.18" },
     { name = "starlette" },
     { name = "uvicorn" },
 ]

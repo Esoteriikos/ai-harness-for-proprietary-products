@@ -17,7 +17,7 @@ const listed = {
   async tools() { return Object.fromEntries(Object.entries(await product.tools()).filter(([k]) => order.tools.includes(k))); },
 };
 const agent = new BuiltInAgent({
-  model: dialect === "anthropic" ? createAnthropic({ baseURL: `${address}/v1`, apiKey: "gateway" })(name) : createOpenAI({ baseURL: address, apiKey: "gateway" }).chat(name),
+  model: dialect === "anthropic" ? createAnthropic({ baseURL: `${address}/v1`, apiKey: "gateway" })(name) : createOpenAI({ baseURL: address, apiKey: "gateway" })[dialect](name),
   prompt: order.system,
   mcpClients: [listed],
   maxSteps: order.maxSteps,

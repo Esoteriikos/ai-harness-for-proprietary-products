@@ -1,7 +1,7 @@
 """AI models behind one small interface.
 
 A conversation is kept in the harness's own form, so that another model can take it over at any point.
-Two official SDKs cover the providers: `anthropic`, and `openai` for every server that speaks its chat format.
+Two official SDKs cover the providers: `anthropic`, and `openai` for OpenAI and every server that speaks its chat format.
 """
 
 from __future__ import annotations
@@ -18,17 +18,34 @@ from .config import ModelChoice
 from .connect import Tool
 from .errors import LimitReached, ModelError
 
-SHORT = {"claude": "anthropic/claude-opus-5-6", "openai": "openai/gpt-6.1-terra", "gemini": "gemini/gemini-3.8-flash"}
+SHORT = {
+    "claude": "anthropic/claude-opus-5-6",
+    "openai": "openai/gpt-6.1-terra",
+    "gemini": "gemini/gemini-3.8-flash",
+    "ollama": "ollama/gemma4:31b",
+}
 KEYS = {
     "anthropic": "ANTHROPIC_API_KEY",
     "openai": "OPENAI_API_KEY",
     "gemini": "GEMINI_API_KEY",
     "openrouter": "OPENROUTER_API_KEY",
+    "ollama": "OLLAMA_API_KEY",
 }
 URLS = {
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai/",
     "openrouter": "https://openrouter.ai/api/v1",
+    "ollama": "https://ollama.com/v1",
 }
+BLIND = {
+    "beam",
+    "ergo",
+    "gpt-oss",
+    "glm-5.2",
+    "glm-5.3",
+    "kimi-k2.7-code",
+    "nemotron-3-super",
+    "nemotron-3-ultra",
+}  # Ollama's hosted models without pictures
 
 
 @dataclass(frozen=True)
@@ -58,6 +75,21 @@ PRICES = {
     "gpt-6-luna": Price(0.10, 0.50, 0.01, 0.125),
     "gpt-5.4-mini": Price(0.75, 4.50, 0.075, 0.75),
     "gemini-3.8-flash": Price(1.50, 7.50, 0.15, 1.50),
+    # Ollama's hosted models, at the price of its busy hours
+    "gemma4": Price(0.14, 0.40, 0.05, 0.14),
+    "deepseek-v4.1-flash": Price(0.30, 1.20, 0.006, 0.30),
+    "glm-5.3": Price(1.40, 4.40, 0.26, 1.40),
+    "glm-5.3-flash": Price(0.15, 0.50, 0.03, 0.15),
+    "glm-5.4": Price(1.40, 4.40, 0.26, 1.40),
+    "gpt-oss:20b": Price(0.07, 0.30, 0.035, 0.07),
+    "gpt-oss:120b": Price(0.15, 0.60, 0.014, 0.15),
+    "kimi-k3": Price(3, 15, 0.30, 3),
+    "kimi-k3.1-pro": Price(2, 10, 0.20, 2),
+    "mimo-v2.6-flash": Price(0.14, 0.28, 0.0028, 0.14),
+    "mimo-v2.6-pro": Price(0.435, 0.87, 0.0036, 0.435),
+    "minimax-m3.1-flash": Price(0.15, 0.60, 0.015, 0.15),
+    "mistral-large-4": Price(0.70, 2.10, 0.07, 0.70),
+    "nemotron-3.5-super": Price(0.19, 0.63, 0.025, 0.19),
 }
 
 
@@ -69,7 +101,10 @@ def price_of(choice: ModelChoice, provider: str, name: str) -> Price | None:
     if choice.price:
         into, out = choice.price
         return Price(into, out, into, into * (1.25 if provider == "anthropic" else 1))
-    return PRICES.get(name.split("/")[-1]) or (Price(0, 0, 0, 0) if provider == "private" else None)
+    short = name.split("/")[-1]
+    return (
+        PRICES.get(short) or PRICES.get(short.split(":")[0]) or (Price(0, 0, 0, 0) if provider == "private" else None)
+    )
 
 
 @dataclass(frozen=True)
@@ -235,7 +270,8 @@ def connect(choice: ModelChoice) -> Model:
     if provider == "anthropic":
         # A key that belongs to the provider is not sent to another address.
         return Anthropic(name, choice, price, (key if choice.key_env else "none") if choice.url else key)
-    return OpenAI(name, choice, price, key or "none", choice.url or URLS.get(provider), provider)
+    kind = Responses if (choice.format or ("responses" if provider == "openai" else "chat")) == "responses" else OpenAI
+    return kind(name, choice, price, key or "none", choice.url or URLS.get(provider), provider)
 
 
 def _image(data: bytes) -> tuple[str, str]:
@@ -349,11 +385,14 @@ class Anthropic:
 
 
 class OpenAI:
+    """Any server that speaks OpenAI's chat format."""
+
     def __init__(self, name: str, choice: ModelChoice, price: Price, key: str, url: str | None, provider: str) -> None:
         from openai import AsyncOpenAI
 
         self.name, self._choice, self._price, self._provider = name, choice, price, provider
-        self.sees_images = choice.sees_images if choice.sees_images is not None else provider != "private"
+        sees = provider != "private" and not (provider == "ollama" and name.split(":")[0] in BLIND)
+        self.sees_images = choice.sees_images if choice.sees_images is not None else sees
         self._client = AsyncOpenAI(api_key=key, base_url=url, max_retries=4)
 
     async def close(self) -> None:
@@ -392,24 +431,12 @@ class OpenAI:
                 out.append({"role": "user", "content": parts(m.text, images) if images else m.text})
         return out
 
-    async def ask(self, system: str, messages: list[Message], tools: list[Tool], purse: Purse) -> Reply:
+    async def _sent(self, call: Any, purse: Purse, size: int, most: int) -> Any:
+        """The server's answer. A failure becomes an error a person can act on, and is paid for if it may be billed."""
         import openai
 
-        size = rough_tokens(system, messages, tools)
-        most = purse.allow(self._price, size, self._choice.max_output_tokens)
-        extra: dict[str, Any] = {"max_tokens" if self._provider == "private" else "max_completion_tokens": most}
-        if self._choice.effort:
-            extra["reasoning_effort"] = self._choice.effort
-        if tools:
-            extra["tools"] = [
-                {"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.schema}}
-                for t in tools
-            ]
-        start = time.monotonic()
         try:
-            r = await self._client.chat.completions.create(
-                model=self.name, messages=self._messages(system, messages), **extra
-            )  # type: ignore[arg-type]
+            return await call
         except asyncio.CancelledError:
             purse.pay_for_lost(self._price, size, most)
             raise
@@ -421,6 +448,21 @@ class OpenAI:
         except openai.APIError as e:
             _settle(e, purse, self._price, size, most)
             raise ModelError(f"`{self.name}` did not answer: {e}") from e
+
+    async def ask(self, system: str, messages: list[Message], tools: list[Tool], purse: Purse) -> Reply:
+        size = rough_tokens(system, messages, tools)
+        most = purse.allow(self._price, size, self._choice.max_output_tokens)
+        extra: dict[str, Any] = {"max_tokens" if self._provider == "private" else "max_completion_tokens": most}
+        if self._choice.effort:
+            extra["reasoning_effort"] = self._choice.effort
+        if tools:
+            extra["tools"] = [
+                {"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.schema}}
+                for t in tools
+            ]
+        start = time.monotonic()
+        chat = self._client.chat.completions.create(model=self.name, messages=self._messages(system, messages), **extra)
+        r = await self._sent(chat, purse, size, most)
         if not r.choices:
             raise ModelError(f"`{self.name}` sent an empty answer.")
         c, u = r.choices[0], r.usage
@@ -443,6 +485,82 @@ class OpenAI:
         raw = {} if cut else {self.name: c.message.model_dump(mode="json", exclude_none=True)}
         message = Message("assistant", c.message.content or "", calls=() if cut else tuple(calls), raw=raw)
         return Reply(message, usage, cost, time.monotonic() - start, cut)
+
+
+class Responses(OpenAI):
+    """OpenAI itself. Its own format keeps the model's reasoning between tool calls, and some of its models take tools
+    together with an effort only there. Nothing is stored at OpenAI: the reasoning travels along, encrypted."""
+
+    def _items(self, messages: list[Message]) -> list[dict[str, Any]]:
+        def parts(text: str, images: tuple[bytes, ...]) -> list[dict[str, Any]]:
+            seen = images if self.sees_images else ()
+            pictures = [{"type": "input_image", "image_url": "data:{};base64,{}".format(*_image(i))} for i in seen]
+            return [*pictures, *([{"type": "input_text", "text": text}] if text else [])]
+
+        out: list[dict[str, Any]] = []
+        for m in messages:
+            if m.role == "assistant":
+                if self.name in m.raw:
+                    out += m.raw[self.name]
+                    continue
+                if m.text or not m.calls:
+                    out.append({"role": "assistant", "content": m.text or "(no text)"})
+                out += [
+                    {"type": "function_call", "call_id": c.id, "name": c.name, "arguments": json.dumps(c.args)}
+                    for c in m.calls
+                ]
+                continue
+            for a in m.answers:
+                text = f"Error: {a.text}" if a.error else a.text or "done"
+                said = parts(text, a.images) if a.images and self.sees_images else text
+                out.append({"type": "function_call_output", "call_id": a.call, "output": said})
+            if user := parts(m.text, m.images):
+                out.append({"role": "user", "content": user})
+        return out
+
+    async def ask(self, system: str, messages: list[Message], tools: list[Tool], purse: Purse) -> Reply:
+        size = rough_tokens(system, messages, tools)
+        most = purse.allow(self._price, size, self._choice.max_output_tokens)
+        extra: dict[str, Any] = {"reasoning": {"effort": self._choice.effort}} if self._choice.effort else {}
+        if not self.name.startswith("gpt-4"):
+            extra["include"] = ["reasoning.encrypted_content"]
+        start = time.monotonic()
+        call = self._client.responses.create(
+            model=self.name, instructions=system, input=self._items(messages), max_output_tokens=most, store=False,
+            tools=[{"type": "function", "name": t.name, "description": t.description, "parameters": t.schema, "strict": False} for t in tools], **extra,
+        )  # fmt: skip
+        r = await self._sent(call, purse, size, most)
+        u = r.usage
+        details = u.input_tokens_details if u else None
+        read = (details.cached_tokens or 0) if details else 0
+        written = getattr(details, "cache_write_tokens", None) or 0
+        usage = Usage(u.input_tokens - read - written, u.output_tokens, read, written) if u else Usage()
+        cost = usage.cost(self._price)
+        purse.pay(usage, cost)
+        if r.error:
+            raise ModelError(f"`{self.name}` did not answer: {r.error.message}")
+        reason = r.incomplete_details.reason if r.incomplete_details else None
+        said = [c for item in r.output if item.type == "message" for c in item.content]
+        if reason == "content_filter" or any(c.type == "refusal" for c in said):
+            raise ModelError(f"`{self.name}` declined to answer this request.")
+        cut, calls = r.status == "incomplete", []
+        for item in r.output:
+            if item.type == "function_call":
+                try:
+                    args = json.loads(item.arguments or "{}")
+                except ValueError:
+                    cut = True
+                    continue
+                calls.append(Call(item.call_id, item.name, args if isinstance(args, dict) else {}))
+        raw = {} if cut else {self.name: [i.model_dump(mode="json", exclude_none=True) for i in r.output]}
+        text = "".join(c.text for c in said if c.type == "output_text")
+        return Reply(
+            Message("assistant", text, calls=() if cut else tuple(calls), raw=raw),
+            usage,
+            cost,
+            time.monotonic() - start,
+            cut,
+        )
 
 
 async def ask_in_time(
