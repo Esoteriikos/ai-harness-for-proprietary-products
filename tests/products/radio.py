@@ -63,6 +63,15 @@ def drop_slot(p: dict[str, Any], slot: str) -> dict[str, Any]:
     return p
 
 
+def shift_edge(p: dict[str, Any], slot: str, edge: Literal["start", "end"], by: int) -> dict[str, Any]:
+    """Move one edge of a slot."""
+    s = _find(p, slot)
+    if edge == "start":
+        s["start"] -= by
+    s["length"] += by
+    return p
+
+
 def rename_slot(p: dict[str, Any], slot: str, name: str, case: Literal["as_is", "upper"] = "as_is") -> dict[str, Any]:
     """Rename a slot."""
     _find(p, slot)["name"] = name.upper() if case == "upper" else name

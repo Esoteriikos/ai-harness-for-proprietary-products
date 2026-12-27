@@ -42,6 +42,7 @@ A good experiment
 - changes one thing, so that its result can mean only one thing,
 - has an expectation that is true if the statement is true and false if it is not,
 - uses numbers for which the possible meanings give different results. For a direction, a unit, a default or a starting point, compare the exact numbers in `before` and `after`,
+- tries every choice when an input has only a few, such as each direction. What holds for one may be wrong for another. Several actions fit in one experiment,
 - asks for something that is in the data, because a query that finds nothing settles nothing,
 - starts from objects that exist in the document, or makes its own first."""
 
@@ -97,6 +98,7 @@ GIVE_UP = _tool(
     why={"type": "string"},
 )
 
+FEW = 4  # an input with at most this many choices is tried with each of them
 Report = Callable[[str, str], None]
 
 
@@ -112,6 +114,8 @@ class Fact:
     truth: str = ""
     evidence: list[str] = field(default_factory=list)
     why: str = ""
+    tried: dict[str, list[Any]] = field(default_factory=dict)  # the choices that experiments in its favour have used
+    held_since_failing: int = 0
 
 
 @dataclass
@@ -335,8 +339,15 @@ class Learner:
                 return f"Shown. The correction is kept.\n{held}", ()
             return f"The correction does not hold either.\n{shown}\n{held}", ()
         if fact.status == "contradicted":
+            fact.held_since_failing = fact.held_since_failing + 1 if e["held"] else 0
+            if fact.held_since_failing < 2:
+                return (
+                    f"Noted. This statement failed an experiment, so correct it with `correct_it`. If that experiment expected the wrong thing, show it with two others that hold.\n{shown}\n{held}",
+                    (),
+                )
+        if e["held"] and (open_choices := self._untried(fact, e["actions"])):
             return (
-                f"Noted. This statement already failed an experiment, so correct it with `correct_it`.\n{shown}\n{held}",
+                f"It holds so far, but not every choice was tried: {open_choices}. Try these too, several in one experiment if you like.\n{held}",
                 (),
             )
         fact.status = "confirmed" if e["held"] else "contradicted"
@@ -347,6 +358,23 @@ class Learner:
             f"This speaks against the statement.\n{shown}\n{held}\nIf the experiment tested the wrong thing, say what is true all the same. Call `correct_it` with what is true and a new experiment that shows it.",
             (),
         )
+
+    def _untried(self, fact: Fact, actions: list[Any]) -> str:
+        """Choices that no experiment for this statement has used yet, where an action has to be given one of a few."""
+        if fact.matters < 4:
+            return ""
+        tools, missing = {t.name: t for t in self.product.offered_tools()}, []
+        for a in actions:
+            tool = tools.get(str(a.get("name")))
+            for name in tool.required if tool else []:
+                options = tool.params[name].get("enum", []) if tool else []
+                if 1 < len(options) <= FEW and name in a.get("input", {}):
+                    used = fact.tried.setdefault(f"{a['name']}.{name}", [])
+                    used += [v for v in [a["input"][name]] if v not in used]
+        for key, used in fact.tried.items():
+            action, name = key.split(".", 1)
+            missing += [f"{key} = {o}" for o in tools[action].params[name]["enum"] if o not in used]
+        return ", ".join(missing)
 
     # Running experiments
 
