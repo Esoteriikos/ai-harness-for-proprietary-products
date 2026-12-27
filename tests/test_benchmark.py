@@ -188,6 +188,13 @@ def test_a_provider_that_fails_is_never_counted_against_a_setup(tmp_path: Path, 
     assert "529" in record.rows[0]["broken"]
 
 
+def test_the_runner_stops_when_the_provider_stays_away(tmp_path: Path, capsys: Any) -> None:
+    t = [task(n) for n in ("b16", "b17", "b18", "b19", "b20", "b21", "b28")]
+    record, _ = play(tmp_path, ["A"], t, worker([], ""), fail_first=9999)
+    assert 3 <= len(record.rows) <= 4, "two runs go at once, so one more may end"
+    assert "three runs in a row" in capsys.readouterr().out
+
+
 def test_a_setup_that_breaks_by_itself_is_a_wrong_answer(tmp_path: Path, monkeypatch: Any) -> None:
     async def breaks(job: Any, images: Any) -> Any:
         raise TypeError("a bug in the setup")

@@ -245,3 +245,41 @@ def test_a_failed_statement_without_a_correction_is_not_called_wrong(radio: Any)
     learn_with(radio, turns)
     text = render_learned(learned(radio))
     assert "The docs are wrong" not in text and "Not settled" in text
+
+
+EDGE = {"about": "shift_edge", "statement": "A positive by moves the edge later", "source": "docs", "matters": 5}
+END = {"name": "shift_edge", "input": {"slot": "s1", "edge": "end", "by": 5}}
+START = {"name": "shift_edge", "input": {"slot": "s2", "edge": "start", "by": 5}}
+
+
+def test_a_statement_is_confirmed_only_after_every_choice_was_tried(radio: Any) -> None:
+    """One edge fits the statement and the other does not, so a single experiment must not settle it."""
+    radio.product.actions.append("shift_edge")
+    turns = [
+        [("write_statements", {"statements": [EDGE]})],
+        [step("try_it", 1, [END], ("after.slots[0].length", "==", 20))],
+        [step("try_it", 1, [START], ("after.slots[1].start", "==", 20))],
+        [
+            step(
+                "correct_it",
+                1,
+                [{"name": "shift_edge", "input": {"slot": "s3", "edge": "start", "by": 3}}],
+                ("after.slots[2].start", "==", 87),
+                truth="A positive by makes the slot longer.",
+            )
+        ],
+        "",
+    ]
+    result, model = learn_with(radio, turns)
+    assert "not every choice was tried: shift_edge.edge = start" in model.heard[2][-1].answers[0].text
+    assert (result.facts[0].status, result.facts[0].truth) == ("contradicted", "A positive by makes the slot longer.")
+
+
+def test_a_careless_expectation_can_be_made_good_with_two_others(radio: Any) -> None:
+    def drop(slot: str, left: int) -> Any:
+        return step("try_it", 1, [{"name": "drop_slot", "input": {"slot": slot}}], ("length(after.slots)", "==", left))
+
+    start = [("write_statements", {"statements": [{**STATEMENTS[2], "statement": "A dropped slot is gone"}]})]
+    result, model = learn_with(radio, [start, [drop("s1", 3)], [drop("s1", 2)], [drop("s2", 2)], ""])
+    assert result.facts[0].status == "confirmed" and len(result.facts[0].evidence) == 3
+    assert "two others that hold" in model.heard[3][-1].answers[0].text

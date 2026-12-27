@@ -34,7 +34,9 @@ The model reads the docs and writes down statements: about units, directions, de
 
 *Rejected: keeping only rewritten docs.* A rewritten text cannot be checked later. Facts with their experiments can, and they can be tested again when the product changes.
 
-A statement that fails is not simply marked as wrong. The model has to say what is true instead and show it with a second experiment on other numbers, because a correction that fits one case may be an accident. Without such a correction the AI is told only that the point is not settled. An experiment whose query finds nothing settles nothing either: it is more likely a slip in the query than news about the product.
+A statement that fails is not simply marked as wrong. The model has to say what is true instead and show it with a second experiment on other numbers, because a correction that fits one case may be an accident. Without such a correction the AI is told only that the point is not settled. An action often has an input with a few choices, such as a direction, and a statement can be right for one and wrong for another. So a statement that matters counts as confirmed only after every choice was tried. This rule came from the first run with a real model, which tested one direction and believed the docs about all of them.
+
+An experiment whose query finds nothing settles nothing either: it is more likely a slip in the query than news about the product.
 
 ### The loop
 

@@ -29,7 +29,9 @@ Put the key in a `.env` file in the project folder, as in `.env.example`. Git ig
 
 ## The spending limit
 
-Nothing starts without `--limit` or `HARNESS_SPEND_LIMIT`. It counts everything in the record, learning included. A run starts only when its full allowance of $1 (`--per-run`) still fits under the limit, and before each call the gateway works out the most that call could cost, from a high estimate of its input and the longest answer it allows. A call that is given up on is paid for as if it had been as long as possible. When the limit is near, the runner stops and says so. The same command with a higher limit goes on where it stopped.
+Nothing starts without `--limit` or `HARNESS_SPEND_LIMIT`. It counts everything in the record, learning included. A run starts only when its full allowance of $1 (`--per-run`) still fits under the limit, and before each call the gateway works out the most that call could cost, from a high estimate of its input and the longest answer it allows. A call that is given up on is paid for as if it had been as long as possible. When the limit is near, the runner stops and says so. The same command with a higher limit goes on where it stopped. It also stops when three runs in a row fail because of the provider, for example when a daily allowance is used up.
+
+`--tasks b16,b28` runs only some tasks, which is a cheap way to look at a new model or setup first. Give such runs a `--name` of their own.
 
 ## How the numbers come about
 

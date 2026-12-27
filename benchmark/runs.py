@@ -164,6 +164,7 @@ class Runner:
         self.versions, self.options, self.traces = versions(), options, traces
         self.reserved = 0.0
         self.stopped = False
+        self.failures = 0  # runs in a row that the provider or this machine spoiled
 
     async def run(self, setups: list[str], tasks: list[dict[str, Any]], tries: int) -> None:
         # Every setup does a task before the next task starts, so a stop leaves a fair comparison.
@@ -183,6 +184,8 @@ class Runner:
             async def one(setup: str, task: dict[str, Any], n: int) -> None:
                 async with turns:
                     # A run starts only if even its full allowance fits under the limit.
+                    if self.failures >= 3:
+                        return
                     if self.stopped or self.record.spent + self.reserved + self.per_run > self.limit:
                         self.stopped = True
                         return
@@ -191,6 +194,7 @@ class Runner:
                         row = await self.single(gateway, setup, task, n)
                     finally:
                         self.reserved -= self.per_run
+                    self.failures = self.failures + 1 if row["broken"] else 0
                     mark = "broken " if row["broken"] else "correct" if row["score"]["correct"] else "wrong  "
                     print(
                         f"  {setup:<11} {task['id']}  try {n}  {mark}  ${row['cost']:.4f}  {row['seconds']:.0f} s  {row['broken'] or ''}",
@@ -198,7 +202,11 @@ class Runner:
                     )
 
             await asyncio.gather(*(one(*p) for p in left))
-        if self.stopped:
+        if self.failures >= 3:
+            print(
+                "\nStopped, because three runs in a row were spoiled from outside. The reason is above. The same command goes on from here."
+            )
+        elif self.stopped:
             print(
                 f"\nStopped at the spending limit: ${self.record.spent:.2f} of ${self.limit:.2f} is spent, and another run may cost ${self.per_run:.2f}.\nRun the same command with a higher --limit to go on."
             )
@@ -353,6 +361,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="benchmark.runs", description="Runs setups on tasks and records every run.")
     p.add_argument("set", choices=sorted(SETS), help="which tasks")
     p.add_argument("--setups", default="A,B,C,D,E", help=f"any of {', '.join(SETUPS)}")
+    p.add_argument("--tasks", help="only these tasks of the set, such as b16,b28")
     p.add_argument("--tries", type=int, default=3)
     p.add_argument("--per-run", type=float, default=1.0, help="the most one run may cost (default: 1)")
     p.add_argument("--minutes", type=float, default=15, help="the longest one run may take")
@@ -369,6 +378,9 @@ def main(argv: list[str] | None = None) -> int:
         c, setups = choice(args), args.setups.split(",")
         if unknown := [s for s in setups if s not in SETUPS]:
             raise HarnessError(f"There is no setup {', '.join(unknown)}.", f"use {', '.join(SETUPS)}")
+        chosen = [t for t in SETS[args.set] if not args.tasks or t in args.tasks.split(",")]
+        if not chosen:
+            raise HarnessError(f"None of these tasks is in the set `{args.set}`.", f"use {', '.join(SETS[args.set])}")
         limit, settings, path = spending_limit(args.limit), Settings.of(c), record_path(args.name, c)
         knowledge = args.knowledge or path.parent / "knowledge" / "facts.json"
         needs = [s for s in setups if s.startswith("E") and s != "E-learning"]
@@ -381,7 +393,7 @@ def main(argv: list[str] | None = None) -> int:
             from .sandbox import build_image
 
             build_image()
-        tasks = [json.loads((TASKS / f"{t}.json").read_text(encoding="utf8")) for t in SETS[args.set]]
+        tasks = [json.loads((TASKS / f"{t}.json").read_text(encoding="utf8")) for t in chosen]
         record = Record(path)
         asyncio.run(
             Runner(
