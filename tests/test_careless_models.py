@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from typing import Any
 
 import pytest
@@ -9,6 +10,8 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from harness.draft import Draft
+from harness.errors import ModelError
+from harness.inputs import tidy
 from harness.learn import CORRECT, GIVE_UP, STATEMENTS, TRY, Learner
 from harness.loop import OWN, Worker
 from harness.models import Purse
@@ -19,6 +22,7 @@ from .conftest import run
 from .support.scripted import Scripted
 from .test_learn import STATEMENTS as GOOD
 from .test_learn import learn_with
+from .test_loop import FINISH, PLAN, play
 
 junk = st.recursive(
     st.none()
@@ -73,6 +77,50 @@ def test_careless_statements_are_left_out_and_good_ones_kept(radio: Any) -> None
     assert [f.claim for f in result.facts] == [GOOD[1]["statement"]]
 
 
+@pytest.mark.parametrize(
+    ("value", "schema", "tidied"),
+    [
+        ("90", {"type": "number"}, 90),
+        ("9.0", {"type": "integer"}, 9),
+        ('["a"]', {"type": "array", "items": {"type": "string"}}, ["a"]),
+        (
+            '{"x": "1"}',
+            {"type": "array", "items": {"type": "object", "properties": {"x": {"type": "integer"}}}},
+            [{"x": 1}],
+        ),
+        ("true", {"type": "boolean"}, True),
+        ("90", {"type": "string"}, "90"),
+        ("ninety", {"type": "number"}, "ninety"),
+        ("true", {"type": "integer"}, "true"),
+        (None, {"type": "number"}, None),
+    ],
+)
+def test_only_clear_slips_are_tidied(value: Any, schema: dict[str, Any], tidied: Any) -> None:
+    done = tidy(value, schema)
+    assert done == tidied and type(done) is type(tidied)
+
+
+def test_a_list_sent_as_text_is_understood(radio: Any) -> None:
+    """Also from the small local model: the list as text, and null in place of words."""
+    text = '{"about": null, "matters": 5, "source": "docs", "statement": "The gap stays"}'
+    result, _ = learn_with(
+        radio, [[("write_statements", {"statements": text})], [("give_up", {"statement": "1", "why": "x"})], ""]
+    )
+    assert [(f.about, f.claim, f.matters) for f in result.facts] == [("the product", "The gap stays", 5)]
+
+
+def test_a_model_that_writes_nothing_usable_is_named(radio: Any) -> None:
+    with pytest.raises(ModelError, match="nothing was learned"):
+        learn_with(radio, ["I cannot.", "No.", "Sorry."])
+
+
+def test_a_number_in_quotes_reaches_the_product_as_a_number(radio: Any) -> None:
+    out, _, doc, _ = play(
+        radio, [[PLAN, ("add_slot", {"name": "Talk", "start": "95", "length": "20"})], [FINISH], [FINISH]]
+    )
+    assert out.status == "ready" and doc["slots"][-1]["start"] == 95
+
+
 @often
 @given(calls([STATEMENTS]), st.lists(calls([TRY, CORRECT, GIVE_UP]), min_size=8, max_size=8))
 def test_learning_survives_anything(radio: Any, first: Any, later: Any) -> None:
@@ -84,7 +132,8 @@ def test_learning_survives_anything(radio: Any, first: Any, later: Any) -> None:
         ]
         async with Product(radio) as p:
             learner = Learner(p, Scripted([*start, *later, *[""] * 20]), "monday", Purse(50))
-            await learner._propose()
+            with contextlib.suppress(ModelError):
+                await learner._propose()
             learner.model._turns = [*later, *[""] * 20]  # type: ignore[attr-defined]
             await learner._settle(list(range(len(learner.facts))))
             await learner._try_the_rest()

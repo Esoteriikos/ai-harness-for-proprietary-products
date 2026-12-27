@@ -5,17 +5,16 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from typing import Any
-
-import jsonschema
 
 from .changes import Change, describe
 from .config import Config
 from .connect import Tool
 from .draft import Draft
 from .errors import LimitReached, ModelError
+from .inputs import bad_input, tidy_for
 from .knowledge import DOCS_IN_FULL, doc_files, learned, render_learned
 from .models import Answer, Message, Model, Purse, Usage, ask_in_time, connect
 from .product import Finding, Product
@@ -309,7 +308,9 @@ class Worker:
         answers: list[Answer] = []
         status = reason = ""
         acted = False
-        for call in message.calls:
+        every = [*OWN, *self.product.offered_tools()]
+        for sent in message.calls:
+            call = replace(sent, args=tidy_for(every, sent.name, sent.args))
             if status:
                 answers.append(Answer(call.id, "Not run, because the work has ended.", error=True))
                 continue
@@ -467,21 +468,6 @@ class Worker:
 
 
 OWN = (PLAN, FINISH, IMPOSSIBLE, READ, VIEW, DOCS)
-
-
-def bad_input(tools: Iterable[Tool], name: str, args: dict[str, Any]) -> str:
-    """What is wrong with the input of one of the harness's own tools, for the AI to put right. Small models often send
-    text where a number belongs. The product's own tools are checked where they run."""
-    tool = next((t for t in tools if t.name == name), None)
-    wrong = (
-        [
-            f"{'.'.join(map(str, e.absolute_path)) or 'the input'}: {e.message[:200]}"
-            for e in jsonschema.Draft202012Validator(tool.schema).iter_errors(args)
-        ]
-        if tool
-        else []
-    )
-    return f"`{name}` was not run: {'; '.join(wrong[:3])}." if wrong else ""
 
 
 def tracer(config: Config) -> LangSmith | None:

@@ -21,8 +21,9 @@ from .changes import describe
 from .config import Config
 from .connect import Tool
 from .errors import LimitReached, ModelError, ProductError
+from .inputs import bad_input, tidy_for
 from .knowledge import doc_files, facts_file
-from .loop import _tool, bad_input, outline, tracer
+from .loop import _tool, outline, tracer
 from .models import Answer, Message, Model, Purse, ask_in_time
 from .product import Product
 from .tracing import Traced
@@ -222,8 +223,10 @@ class Learner:
         for _ in range(3):
             reply = await self._ask(messages, [STATEMENTS])
             for call in reply.calls:
-                given = call.args.get("statements")
-                for s in given if isinstance(given, list) else []:
+                given = tidy_for([STATEMENTS], call.name, call.args).get("statements")
+                for entry in given if isinstance(given, list) else []:
+                    said = {k: v for k, v in entry.items() if v is not None} if isinstance(entry, dict) else {}
+                    s = {"about": "the product", "source": "guess", "matters": 3, **said}
                     if not one.is_valid(s) or s["statement"] in {f.claim for f in self.facts}:
                         continue  # one careless entry does not spoil the others
                     self.facts.append(Fact(s["about"], s["statement"], s["source"], s["matters"]))
@@ -249,6 +252,11 @@ class Learner:
                     else [Message("user", "Call `write_statements`.")]
                 ),
             ]
+        if not self.facts:
+            raise ModelError(
+                f"`{self.model.name}` wrote no statement that could be tested, so nothing was learned.",
+                "use a stronger model for learning. What it learns also helps a small one",
+            )
         self.report("learn", f"{len(self.facts)} statements to test")
 
     async def _settle(self, batch: list[int]) -> None:
@@ -261,9 +269,9 @@ class Learner:
                 f"The document every experiment starts from:\n{doc}\n\nTest these statements with `try_it`, several at once:\n{names}",
             )
         ]
-        tries = dict.fromkeys(batch, 0)
+        tries, tools = dict.fromkeys(batch, 0), [TRY, CORRECT, GIVE_UP]
         for _ in range(8):
-            reply = await self._ask(messages, [TRY, CORRECT, GIVE_UP])
+            reply = await self._ask(messages, tools)
             if not reply.calls:
                 open_now = self._open(batch)
                 if not open_now:
@@ -278,8 +286,9 @@ class Learner:
                 continue
             answers = []
             for c in reply.calls:
-                wrong = bad_input((TRY, CORRECT, GIVE_UP), c.name, c.args)
-                said = (wrong, (b"!",)) if wrong else await self._handle(c.name, c.args, batch, tries)
+                args = tidy_for(tools, c.name, c.args)
+                wrong = bad_input(tools, c.name, args)
+                said = (wrong, (b"!",)) if wrong else await self._handle(c.name, args, batch, tries)
                 answers.append(Answer(c.id, *said))
             open_now = self._open(batch)
             messages += [
@@ -473,11 +482,12 @@ class Learner:
                 return
             answers = []
             for c in reply.calls:
-                if wrong := bad_input([TRY], c.name, c.args):
+                args = tidy_for([TRY], c.name, c.args)
+                if wrong := bad_input([TRY], c.name, args):
                     answers.append(Answer(c.id, wrong, error=True))
                     continue
                 try:
-                    e = await self.experiment(c.args.get("actions") or [], c.args.get("expect") or [])
+                    e = await self.experiment(args.get("actions") or [], args.get("expect") or [])
                     answers.append(Answer(c.id, "; ".join(a["text"][:300] for a in e["answers"])))
                 except ValueError as problem:
                     answers.append(Answer(c.id, str(problem), error=True))

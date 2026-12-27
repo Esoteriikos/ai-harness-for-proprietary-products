@@ -41,6 +41,12 @@ Nothing leaves the machine: the harness, the product and the model all run on it
 | `limits: { minutes: 60 }` | A local model needs more time for one request |
 | `max_output_tokens` | Keep it well below the context length, because both share it |
 
+## Small models
+
+Small models often send a number in quotes, or a list as text. Where the meaning is clear, the harness puts that right, for its own tools and for the product's actions. Everything else is refused with a reason that the model can act on. Drafts, checks, repair and undo work the same with every model, so a weak one can waste time but not harm a document.
+
+`harness learn` asks the most of a model. Let a stronger one learn the product once: the facts are kept in files and help a small model in every later request.
+
 ## Memory
 
 The model, the product and, for the benchmark's setup D, Docker have to fit into memory together. When they do not, nothing fails, but the model slows down many times over. On a laptop with 16 GB and no graphics card, `qwen3.5:4b` works with the harness by itself. Next to Docker, use a smaller one such as `qwen3.5:0.8b`, or run the model on another machine and put its address in `url`.
