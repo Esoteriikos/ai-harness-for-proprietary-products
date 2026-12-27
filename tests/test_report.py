@@ -72,7 +72,7 @@ def test_the_report_reads_well_and_names_the_next_command(tmp_path: Path, capsys
     rows.append({"kind": "learning", "cost": 1.25, "seconds": 300, "experiments": 40})
     assert report.main([str(write(tmp_path, rows))]) == 0
     out = capsys.readouterr().out
-    assert "| E. This harness | 30 | 100% (100% to 100%) | 10 of 10 tasks |" in out
+    assert "| E. This harness | 30 | 100% (72% to 100%) | 10 of 10 tasks |" in out
     assert "E against D: +67 points (+67 to +67) on 10 tasks, clear" in out
     assert "Learning the product once cost $1.25" in out
     assert "benchmark.runs building --setups C,D,E --limit" in out

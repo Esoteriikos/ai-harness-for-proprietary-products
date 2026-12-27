@@ -47,6 +47,10 @@ def interval(samples: list[float]) -> tuple[float, float]:
 def share(tasks: dict[str, list[float]]) -> tuple[float, float, float]:
     """A mean over tasks with its 95% range. Whole tasks are drawn again, because tries of one task are alike."""
     rng, means = random.Random(7), [statistics.fmean(v) for v in tasks.values()]
+    if len(set(means)) == 1 and means[0] in (0, 1):
+        # Drawing again cannot show any doubt when every task went the same way. Wilson's range can.
+        edge = 1.96**2 / (len(means) + 1.96**2)
+        return (0.0, 0.0, edge) if means[0] == 0 else (1.0, 1 - edge, 1.0)
     draws = [statistics.fmean(rng.choices(means, k=len(means))) for _ in range(DRAWS)]
     return statistics.fmean(means), *interval(draws)
 

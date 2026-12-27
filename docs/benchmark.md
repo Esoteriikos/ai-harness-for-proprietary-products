@@ -36,7 +36,7 @@ Nothing starts without `--limit` or `HARNESS_SPEND_LIMIT`. It counts everything 
 - **Scoring is code.** A task is correct when the product's rules pass, every requirement is met, and nothing else changed. `benchmark/scoring/score.mjs` does it, and its tests check every task's correct and wrong answers.
 - **All calls go through one gateway** (`benchmark/gateway.py`). It sets the model, the effort and the answer length for every setup, measures tokens in one place, and keeps the key to itself.
 - **A run is repeated** when it broke for a reason outside the setup, such as a provider that did not answer, or when the setup's code, prompt or knowledge changed since.
-- **Ranges** are 95% and come from drawing whole tasks again, because several tries of one task are alike.
+- **Ranges** are 95% and come from drawing whole tasks again, because several tries of one task are alike. When every task went the same way, the range is Wilson's.
 - **The final tasks are out of reach.** An audit hook refuses every access to their folder, the product may read only its own program and the designs of the run, and the sandbox has no network and no shared folder. `tests/test_locked.py` tries all of it.
 
 How each setup is configured, and what was done to keep the rivals strong, is in [benchmark/rivals/README.md](../benchmark/rivals/README.md).

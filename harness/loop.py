@@ -12,7 +12,7 @@ from .changes import Change, describe
 from .config import Config
 from .connect import Tool
 from .draft import Draft
-from .errors import LimitReached
+from .errors import LimitReached, ModelError
 from .knowledge import DOCS_IN_FULL, doc_files, learned, render_learned
 from .models import Answer, Message, Model, Purse, Usage, ask_in_time, connect
 from .product import Finding, Product
@@ -232,6 +232,14 @@ class Worker:
                 status, reason = "stopped", f"The work took more than {self.config.work.max_steps} steps."
         except LimitReached as e:
             status, reason = "stopped", e.message
+        except ModelError as e:
+            if self.purse.calls:
+                self.store.update(self.draft.session, status="stopped", state=self.state.__dict__)
+                raise ModelError(
+                    e.message, f"{e.fix + ', then ' if e.fix else ''}go on with `harness resume {self.draft.session}`"
+                ) from e
+            await self.draft.reject()  # nothing was done yet, so nothing is left behind
+            raise
         return await self._end(status, reason)
 
     async def _end(self, status: str, reason: str) -> Outcome:

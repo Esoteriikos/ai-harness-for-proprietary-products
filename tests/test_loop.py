@@ -171,3 +171,27 @@ def test_a_second_model_takes_over_after_two_failed_repairs(radio: Any, monkeypa
     out, first, _, _ = play(radio, [[PLAN, wrong], [FINISH], [FINISH]])
     assert out.status == "ready"
     assert (len(first.heard), len(helper.heard)) == (3, 2)
+
+
+def test_a_model_that_fails_leaves_nothing_behind_or_something_to_go_on_with(radio: Any) -> None:
+    from harness.errors import ModelError
+
+    class Fails(Scripted):
+        async def ask(self, *a: Any) -> Any:
+            if not self._turns:
+                raise ModelError("It does not answer.")
+            return await super().ask(*a)
+
+    async def go(turns: list[Any]) -> tuple[str, str]:
+        s = Store(":memory:")
+        async with Product(radio) as p:
+            draft = await Draft.open(p, s, "monday", "x")
+            try:
+                await Worker(p, s, draft, Fails(turns)).run("x")
+            except ModelError as e:
+                return s.sessions()[0]["status"], e.fix
+        raise AssertionError("it should have failed")
+
+    assert run(go([])) == ("rejected", "")
+    status, fix = run(go([[PLAN, TALK]]))
+    assert status == "stopped" and "harness resume" in fix
