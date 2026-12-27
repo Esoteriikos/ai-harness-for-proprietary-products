@@ -49,13 +49,13 @@ async def teach(settings: Settings, record: Record, limit: float, budget: float,
                 minutes,
                 lambda k, t: print(f"  {k:>8}  {t}", flush=True),
             )
-            result.stopped = result.stopped or meter.stopped
+            await meter.settle(settings.price)
         to = record.path.parent / "knowledge"
         to.mkdir(parents=True, exist_ok=True)
         for f in here.iterdir():
             shutil.copy(f, to / f.name)
     finally:
-        spent = meter.purse.spent if "meter" in locals() else 0.0
+        spent = meter.purse.spent if "meter" in locals() else 0.0  # the gateway has settled every call by now
         if spent:
             count = (
                 {s: sum(f.status == s for f in result.facts) for s in ("contradicted", "confirmed", "unknown")}

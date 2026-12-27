@@ -169,3 +169,26 @@ def test_a_cut_off_answer_runs_nothing(finish: str, arguments: str) -> None:
         }
     )
     assert reply.cut_off and reply.message.calls == () and reply.message.raw == {}
+
+
+def test_an_answer_that_is_given_up_on_is_paid_for() -> None:
+    import asyncio
+
+    from harness.models import ask_in_time
+
+    from .conftest import run
+
+    class Slow:
+        async def create(self, **body: Any) -> Any:
+            await asyncio.sleep(30)
+
+    model, purse = OpenAI("gpt-6-luna", ModelChoice(use="openai"), PRICES["gpt-6-luna"], "k", None, "openai"), Purse(1)
+    model._client = type("C", (), {"chat": type("D", (), {"completions": Slow()})})()
+    with pytest.raises(LimitReached, match="time"):
+        run(ask_in_time(model, 0, "s", [Message("user", "hi")], [], purse))
+    assert purse.spent >= 16000 * 0.5 / 1e6
+
+
+def test_long_input_costs_more_where_the_provider_says_so() -> None:
+    haiku = PRICES["claude-haiku-5-5"]
+    assert Usage(input=200_000).cost(haiku) == pytest.approx(5 * Usage(input=100_000).cost(haiku) * 2)

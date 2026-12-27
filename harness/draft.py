@@ -29,8 +29,7 @@ class Draft:
     async def open(cls, product: Product, store: Store, document: str, request: str) -> Draft:
         await recover(product, store)
         base = await product.save(document)
-        n = len(store.sessions()) + 1
-        copy = await product.copy(document, f"{document}-draft-{n}")
+        copy = await product.copy(document, "draft")
         if await product.save(copy) != base:
             await product.discard(copy)
             raise ProductError("A new copy differs from the document it was made from.", "run `harness check`")
@@ -50,7 +49,7 @@ class Draft:
             await product.restore(row["draft"], text)
             copy = row["draft"]
         except ProductError:  # the copy is gone, for example because the product was restarted
-            copy = await product.copy(row["document"], f"{row['draft']}-again")
+            copy = await product.copy(row["document"], "draft")
             await product.restore(copy, text)
             store.update(session, draft=copy)
         return cls(product, store, session, row["document"], copy, row["base"])
@@ -83,7 +82,7 @@ class Draft:
 
     async def changes(self) -> list[Change]:
         """Everything that differs from the real document as it was when the draft was made."""
-        probe = await self.product.copy(self.copy, f"{self.copy}-base")
+        probe = await self.product.copy(self.document, "base")
         try:
             await self.product.restore(probe, self.base)
             return self.product.compare(await self.product.see(probe), await self.product.see(self.copy))
@@ -110,8 +109,17 @@ class Draft:
         self.store.update(self.session, status="rejected")
 
 
-async def undo(product: Product, store: Store, document: str) -> str:
-    """Takes back the newest accepted change that is still in place, exactly. Returns its id."""
+async def undo(product: Product, store: Store, document: str, interrupted: bool = False) -> str:
+    """Takes back the newest accepted change that is still in place, exactly. Returns its id.
+
+    With `interrupted`, puts back the version from before a write that was cut off, whatever the document holds now.
+    """
+    if interrupted:
+        cut = next((r for r in store.accepted(document) if r["status"] == "unsure"), None)
+        if not cut:
+            raise HarnessError(f"No write to `{document}` was cut off.")
+        await _write(product, store, cut["id"], document, cut["before"], await product.save(document), "undone")
+        return str(cut["id"])
     await recover(product, store)
     row = next((r for r in store.accepted(document) if r["status"] == "done"), None)
     if not row:
@@ -144,7 +152,8 @@ async def _write(product: Product, store: Store, key: str, document: str, text: 
 
 
 async def recover(product: Product, store: Store) -> None:
-    """Finishes or takes back a write that was cut off by a crash, so that no document stays half changed."""
+    """Settles a write that was cut off by a crash. A document that holds neither the old nor the new version may have
+    been edited by a person since, so it is left as it is and the person decides."""
     for row in store.accepted():
         if row["status"] not in ("writing", "undoing"):
             continue
@@ -154,5 +163,8 @@ async def recover(product: Product, store: Store) -> None:
         elif now == row["before"]:
             store.mark(row["id"], "undone")
         else:
-            await product.restore(row["document"], row["before"])
-            store.mark(row["id"], "undone")
+            store.mark(row["id"], "unsure")
+            raise ConflictError(
+                f"The harness stopped while it was writing `{row['document']}`, and the document is now neither the old nor the new version. It was left as it is.",
+                f"look at it. To put back the version from before that change: harness undo --interrupted --document {row['document']}",
+            )

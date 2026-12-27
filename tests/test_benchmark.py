@@ -172,6 +172,37 @@ def test_a_busy_provider_is_tried_again_and_a_dead_one_is_marked_broken(tmp_path
     assert record.rows[0]["broken"] and record.done() == set()
 
 
+@pytest.mark.parametrize("setup", SETUPS[:-1])
+def test_a_provider_that_fails_is_never_counted_against_a_setup(tmp_path: Path, setup: str) -> None:
+    record, _ = play(tmp_path, [setup], [task("b28")], worker([], ""), fail_first=999)
+    assert "529" in record.rows[0]["broken"]
+
+
+def test_a_setup_that_breaks_by_itself_is_a_wrong_answer(tmp_path: Path, monkeypatch: Any) -> None:
+    async def breaks(job: Any, images: Any) -> Any:
+        raise TypeError("a bug in the setup")
+
+    monkeypatch.setitem(runs.SETUPS, "E", ("This harness", breaks))
+    row = play(tmp_path, ["E"], [task("b28")], worker([], ""))[0].rows[0]
+    assert row["broken"] is None and not row["score"]["correct"] and "a bug" in row["extra"]["status"]
+
+
+def test_other_settings_are_other_runs(tmp_path: Path) -> None:
+    assert runs.setup_version("A", None, "m low") != runs.setup_version("A", None, "m max")
+    t = task("b28")
+    assert runs.task_version(t) != runs.task_version({**t, "prompt": "something else"})
+
+
+def test_a_finished_draft_counts_when_the_money_runs_out(tmp_path: Path) -> None:
+    def brain(body: dict[str, Any], turn: int, tools: list[str]) -> Any:
+        return "", [("make_plan", {"goals": ["g"], "may_change": [], "steps": []}), *BACK_DOOR] if turn == 0 else [
+            ("read_document", {"ids": []})
+        ]
+
+    row = play(tmp_path, ["E"], [task("b28")], brain, per_run=0.3, tokens=(1000, 3000))[0].rows[0]
+    assert row["extra"]["status"] == "stopped" and row["score"]["correct"] and row["cost"] <= 0.3
+
+
 def test_nothing_starts_without_a_limit_or_a_key(monkeypatch: Any, capsys: Any) -> None:
     monkeypatch.setattr(runs.guard, "install", lambda: None)
     for name in ("HARNESS_SPEND_LIMIT", "ANTHROPIC_API_KEY"):
@@ -186,7 +217,7 @@ def test_a_changed_setup_runs_again(tmp_path: Path, monkeypatch: Any) -> None:
     t = task("b28")
     brain = worker(BACK_DOOR, t["correct"]["design"])
     play(tmp_path, ["A"], [t], brain)
-    monkeypatch.setattr(runs, "setup_version", lambda setup, knowledge: "newer")
+    monkeypatch.setattr(runs, "setup_version", lambda *a: "newer")
     record, _ = play(tmp_path, ["A"], [t], brain)
     assert [r["version"] == "newer" for r in record.rows] == [False, True]
 

@@ -58,15 +58,15 @@ The floor planner is a made-up product with its own SDK, file format, words and 
 | `harness try "..."` | Runs one request on a draft. `--image` adds a sketch or photo |
 | `harness resume ID` | Carries on after a stop, with another model if you like |
 | `harness accept ID`, `reject ID` | Decides about a finished draft |
-| `harness undo` | Takes back the last accepted change, byte for byte |
+| `harness undo` | Takes back the last accepted change, byte for byte. `--interrupted` puts back the version from before a write that a crash cut off |
 
 All settings are in [docs/config.md](docs/config.md).
 
 ## Design
 
-**The AI never touches the real document.** It works on a copy. Accepting writes the draft and reads it back. If the product stored anything else, the old document returns. If a person changed the document in the meantime, the draft is refused instead of overwriting their work. The tests make 6,000 random edits to two unrelated products and stop the harness in the middle of a write, and the document is always exactly the old or the new one.
+**The AI never touches the real document.** It works on a copy. Accepting writes the draft and reads it back. If the product stored anything else, the old document returns. If a person changed the document in the meantime, the draft is refused instead of overwriting their work, and that also holds after a crash in the middle of a write. The tests make 6,000 random edits to two unrelated products, and every undo returns exactly the document from before.
 
-**Learning is an experiment, not an opinion.** The model proposes a statement, the actions to try and what to expect. Code runs them on a throwaway copy and compares. A statement from the docs that fails has to be corrected with a second experiment on other numbers, and every fact names the experiments behind it.
+**Learning is an experiment, not an opinion.** The model proposes a statement, the actions to try and what to expect. Code runs them on a throwaway copy and compares. When a statement from the docs fails, a correction is kept only if a second experiment on other numbers shows it, and every fact names the experiments behind it.
 
 **A repair can make things worse, so the best draft is kept.** When a repair breaks more rules than before, the draft goes back and the model is told why.
 

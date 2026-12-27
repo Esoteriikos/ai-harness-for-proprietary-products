@@ -50,4 +50,27 @@ def test_changes_read_like_sentences() -> None:
 def test_nested_objects_belong_to_their_own_id() -> None:
     before = {"pages": [{"id": "a", "blocks": [{"id": "b", "text": "old"}]}]}
     after = {"pages": [{"id": "a", "blocks": [{"id": "b", "text": "new"}]}]}
-    assert [(c.where, c.key) for c in compare(before, after)] == [("pages.blocks", "b")]
+    assert [(c.where, c.key) for c in compare(before, after)] == [("pages[a].blocks", "b")]
+
+
+def test_a_move_to_another_parent_and_a_new_order_are_changes() -> None:
+    before = {"days": [{"id": "mon", "tasks": [{"id": "t1"}, {"id": "t2"}]}, {"id": "tue", "tasks": [{"id": "t3"}]}]}
+    moved = {"days": [{"id": "mon", "tasks": [{"id": "t2"}]}, {"id": "tue", "tasks": [{"id": "t3"}, {"id": "t1"}]}]}
+    assert {(c.what, c.where, c.key) for c in compare(before, moved)} == {
+        ("removed", "days[mon].tasks", "t1"),
+        ("added", "days[tue].tasks", "t1"),
+    }
+    turned = {"days": [{"id": "mon", "tasks": [{"id": "t2"}, {"id": "t1"}]}, {"id": "tue", "tasks": [{"id": "t3"}]}]}
+    assert [str(c) for c in compare(before, turned)] == ['days[mon].tasks: order ["t1", "t2"] -> ["t2", "t1"]']
+
+
+def test_the_same_id_under_two_parents_stays_apart() -> None:
+    before = {"days": [{"id": "a", "tasks": [{"id": 1, "x": 1}]}, {"id": "b", "tasks": [{"id": 1, "x": 1}]}]}
+    after = {"days": [{"id": "a", "tasks": [{"id": 1, "x": 9}]}, {"id": "b", "tasks": [{"id": 1, "x": 1}]}]}
+    assert [str(c) for c in compare(before, after)] == ["days[a].tasks 1: x 1 -> 9"]
+
+
+def test_objects_that_share_an_id_in_one_list_are_compared_as_a_whole() -> None:
+    assert (
+        len(compare({"l": [{"id": 1, "x": 1}, {"id": 1, "x": 2}]}, {"l": [{"id": 1, "x": 1}, {"id": 1, "x": 3}]})) == 1
+    )

@@ -7,10 +7,8 @@ import base64
 import json
 import os
 
-from harness.errors import HarnessError
-
 from ..guard import ROOT
-from .common import ANSWER, DESIGN, Answer, Job, docs_text, product_command, product_config, read_result
+from .common import ANSWER, DESIGN, Answer, Job, SetupError, docs_text, product_command, product_config, read_result
 
 AGENT = ROOT / "benchmark" / "rivals" / "copilotkit"
 
@@ -52,11 +50,14 @@ async def run(job: Job, images: tuple[bytes, ...], checker: bool) -> Answer:
         process.kill()
         await process.wait()
         return Answer("done", job.design(), "", {"status": "out of time"})
+    finally:
+        if process.returncode is None:
+            process.kill()
     lines = out.decode(errors="replace").strip().splitlines()
     try:
         said = json.loads(lines[-1])
     except (IndexError, ValueError):
-        raise HarnessError(f"CopilotKit's agent stopped: {err.decode(errors='replace')[-800:]}") from None
+        raise SetupError(f"CopilotKit's agent stopped: {err.decode(errors='replace')[-800:]}") from None
     job.log += said["events"]
     return Answer(
         read_result(said["text"]), job.design(), said["text"], {"status": said["status"], "steps": said["steps"]}

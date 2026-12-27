@@ -47,7 +47,9 @@ async def run(job: Job, images: tuple[bytes, ...], without: str = "") -> Answer:
                 product, store, draft, connect(job.choice), lambda k, t: job.log.append(f"{k}: {t}")
             ).run(job.task["prompt"], images)
             extra = {"status": out.status, "not_asked": out.not_asked, "steps": len(store.steps(draft.session))}
-            if out.status == "ready":
+            # A person would be offered a draft that breaks no rule, also when the money or the time ran out.
+            whole = not any(f.problems for f in out.findings if f.must_pass)
+            if out.status == "ready" or (out.status == "stopped" and whole and out.changes):
                 await draft.accept()
             elif out.status != "impossible":
                 extra["draft"] = await draft.save()

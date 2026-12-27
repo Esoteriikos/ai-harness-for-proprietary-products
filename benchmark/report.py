@@ -24,10 +24,12 @@ DRAWS = 4000
 def load(folder: Path) -> tuple[list[Row], list[Row]]:
     """The finished runs of each setup's newest version, and what learning cost."""
     rows = [json.loads(line) for line in (folder / "runs.jsonl").read_text(encoding="utf8").splitlines()]
-    newest = {r["setup"]: r["version"] for r in rows if r["kind"] == "run" and not r["broken"]}
+    whole = [r for r in rows if r["kind"] == "run" and not r["broken"]]
+    newest = {r["setup"]: r["version"] for r in whole}
+    tasks = {r["task"]: r["task_version"] for r in whole}
     runs: dict[tuple[str, str, int], Row] = {}
-    for r in rows:
-        if r["kind"] == "run" and not r["broken"] and r["version"] == newest[r["setup"]]:
+    for r in whole:
+        if r["version"] == newest[r["setup"]] and r["task_version"] == tasks[r["task"]]:
             runs[(r["setup"], r["task"], r["try"])] = r
     return list(runs.values()), [r for r in rows if r["kind"] == "learning"]
 
@@ -84,7 +86,7 @@ def summary(rows: list[Row]) -> dict[str, dict[str, Any]]:
             "name": SETUPS[setup][0], "runs": len(mine), "tasks": len(tasks), "tries": most,
             "correct": share(tasks), "always": sum(all(v) for v in full.values()), "always_of": len(full), "ever": sum(any(v) for v in tasks.values()),
             "unwanted": share(by_task(mine, lambda r: float(bool(r["score"]["unwanted"])))),
-            "rules": share(by_task(mine, lambda r: float(bool(r["score"]["broken_rules"])))),
+            "rules": share(by_task(mine, lambda r: float(bool(r["score"]["broken_rules"] or r["score"]["error"])))),
             "cost": cost, "cost_per_run": cost / len(mine), "cost_per_correct": cost / good if good else None,
             "seconds": statistics.median(r["seconds"] for r in mine), "seconds_per_correct": sum(r["seconds"] for r in mine) / good if good else None,
             "calls": statistics.median(r["model_calls"] for r in mine),
@@ -137,7 +139,7 @@ def write(folder: Path) -> str:
     v = first["versions"]
     out = [
         "# Setups compared on the building tasks", "",
-        f"Model: {first['model']}, effort {first['effort']}. {len(rows)} runs. Floor planner tasks, scored by code. Deep Agents {v['deepagents']}, CopilotKit runtime {v['copilotkit']}. Ranges are 95% and come from drawing whole tasks again.", "",
+        f"Model: {first['model']}, effort {first['effort']}. {len(rows)} runs. Floor planner tasks, scored by code. Deep Agents {v['deepagents']}, CopilotKit runtime {v['copilotkit']}. An answer that is not a readable design counts under broken rules. Ranges are 95% and come from drawing whole tasks again.", "",
         "| Setup | Runs | Fully correct | Correct every time | Unwanted changes | Broken rules | Cost per run | Cost per correct | Median time |",
         "|---|---|---|---|---|---|---|---|---|",
     ]  # fmt: skip
@@ -192,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     if missing and middle:
         need = sum(everything) + high
         print(
-            f"The {missing} building runs that are left would cost about ${middle:.2f} (${low:.2f} to ${high:.2f}).\nTo approve them: uv run python -m benchmark.runs building --setups {','.join(setups)} --limit {need * 1.15 + 2:.0f}"
+            f"The {missing} building runs that are left would cost about ${middle:.2f} (${low:.2f} to ${high:.2f}).\nTo approve them: uv run python -m benchmark.runs building {rows[-1]['options']} --setups {','.join(setups)} --limit {need * 1.15 + 2:.0f}"
         )
     print(
         f"Written to {(folder / 'report.md').resolve().relative_to(ROOT).as_posix() if folder.resolve().is_relative_to(ROOT) else folder / 'report.md'}"

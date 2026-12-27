@@ -28,7 +28,7 @@ from harness.models import Purse
 from . import guard
 from .gateway import Gateway, Meter, Settings
 from .setups import copilotkit, one_go, own_harness
-from .setups.common import DESIGN, PLANNER, Answer, Job, sketch
+from .setups.common import DESIGN, PLANNER, Answer, Job, NoSandbox, sketch
 
 ROOT = guard.ROOT
 TASKS = ROOT / "benchmark" / "tasks" / "building"
@@ -78,11 +78,13 @@ class Record:
     def spent(self) -> float:
         return sum(r["cost"] for r in self.rows)
 
-    def done(self) -> set[tuple[str, str, int, str]]:
+    def done(self) -> set[tuple[str, str, int, str, str]]:
         """Runs that need no repeat. A run that broke for a reason outside the setup is tried again, and so is
-        every run of a setup whose code, prompt or knowledge changed since."""
+        every run of a setup or task that changed since."""
         return {
-            (r["setup"], r["task"], r["try"], r["version"]) for r in self.rows if r["kind"] == "run" and not r["broken"]
+            (r["setup"], r["task"], r["try"], r["version"], r["task_version"])
+            for r in self.rows
+            if r["kind"] == "run" and not r["broken"]
         }
 
 
@@ -99,11 +101,14 @@ def score(task: dict[str, Any], answer: Answer) -> dict[str, Any]:
     return dict(json.loads(done.stdout))
 
 
-def setup_version(setup: str, knowledge: Path | None) -> str:
+def setup_version(setup: str, knowledge: Path | None, settings: str = "") -> str:
     """Changes when anything changes that could change how the setup behaves."""
     here = ROOT / "benchmark" / "setups"
     files = [
         here / "common.py",
+        ROOT / "benchmark" / "gateway.py",
+        ROOT / "harness" / "models.py",
+        PLANNER / "harness.yaml",
         PLANNER / "package-lock.json",
         *sorted((PLANNER / "docs").glob("*.md")),
         *sorted((PLANNER / "src" / "core").glob("*.ts")),
@@ -117,10 +122,14 @@ def setup_version(setup: str, knowledge: Path | None) -> str:
     else:
         files += [here / "own_harness.py", PLANNER / "harness.yaml", *sorted((ROOT / "harness").rglob("*.py"))]
         files += [knowledge] if knowledge and setup != "E-learning" else []
-    digest = hashlib.sha256()
+    digest = hashlib.sha256(settings.encode())
     for f in files:
         digest.update(f.read_bytes().replace(b"\r\n", b"\n"))
     return digest.hexdigest()[:12]
+
+
+def task_version(task: dict[str, Any]) -> str:
+    return hashlib.sha256(json.dumps(task, sort_keys=True).encode()).hexdigest()[:12]
 
 
 def versions() -> dict[str, str]:
@@ -145,10 +154,11 @@ class Runner:
         minutes: float,
         at_once: int,
         knowledge: Path | None,
+        options: str = "",
     ) -> None:
         self.record, self.settings, self.limit, self.per_run = record, settings, limit, per_run
         self.minutes, self.at_once, self.knowledge = minutes, at_once, knowledge
-        self.versions = versions()
+        self.versions, self.options = versions(), options
         self.reserved = 0.0
         self.stopped = False
 
@@ -156,8 +166,10 @@ class Runner:
         # Every setup does a task before the next task starts, so a stop leaves a fair comparison.
         plan = [(s, t, n) for n in range(1, tries + 1) for t in tasks for s in setups]
         done = self.record.done()
-        self.setup_versions = {s: setup_version(s, self.knowledge) for s in setups}
-        left = [p for p in plan if (p[0], p[1]["id"], p[2], self.setup_versions[p[0]]) not in done]
+        c = self.settings.choice
+        same = f"{self.settings.model} {c.effort} {c.max_output_tokens} {self.per_run} {self.minutes}"
+        self.setup_versions = {s: setup_version(s, self.knowledge, same) for s in setups}
+        left = [p for p in plan if (p[0], p[1]["id"], p[2], self.setup_versions[p[0]], task_version(p[1])) not in done]
         print(
             f"{len(plan)} runs, {len(plan) - len(left)} already done, ${self.record.spent:.2f} of ${self.limit:.2f} spent",
             flush=True,
@@ -176,7 +188,6 @@ class Runner:
                         row = await self.single(gateway, setup, task, n)
                     finally:
                         self.reserved -= self.per_run
-                    self.record.add(row)
                     mark = "broken " if row["broken"] else "correct" if row["score"]["correct"] else "wrong  "
                     print(
                         f"  {setup:<11} {task['id']}  try {n}  {mark}  ${row['cost']:.4f}  {row['seconds']:.0f} s  {row['broken'] or ''}",
@@ -202,20 +213,46 @@ class Runner:
         try:
             async with asyncio.timeout(self.minutes * 60 + 60):
                 answer = await SETUPS[setup][1](job, (picture,) if picture else ())
-        except TimeoutError:
-            answer.extra["status"] = "out of time"
+        except asyncio.CancelledError:
+            # The person stopped the runner. What this run has cost is still written down.
+            if meter.open_call:
+                meter.purse.pay_for_lost(s.price, *meter.open_call)
+            self.record.add(self._row(setup, task, n, meter, answer, "interrupted", time.monotonic() - start, None))
+            raise
         except Exception as e:
-            if meter.stopped:
-                answer.extra["status"] = "stopped at the limit for one run"
-            else:
-                broken = f"{type(e).__name__}: {e}"[:500]
+            # A setup that stops, runs out of money or runs out of time is judged on the design as it stands then.
+            answer = Answer("done", job.design(), extra={"status": meter.stopped or f"{type(e).__name__}: {e}"[:500]})
+            if isinstance(e, NoSandbox) or "The product did not start" in str(e):
+                broken = str(e)[:500]
         seconds = time.monotonic() - start
+        await meter.settle(s.price)
         gateway.meters.pop(key)
-        result = await asyncio.to_thread(score, task, answer)
+        # Whether a run has to be repeated depends only on the provider and this machine, for every setup alike.
+        broken = broken or meter.failed or None
+        try:
+            result = await asyncio.to_thread(score, task, answer)
+        except Exception as e:
+            result, broken = None, f"scoring: {e}"[:500]
         self._keep(setup, task, n, job, meter, answer)
         shutil.rmtree(folder, ignore_errors=True)
+        row = self._row(setup, task, n, meter, answer, broken, seconds, result)
+        self.record.add(row)
+        return row
+
+    def _row(
+        self,
+        setup: str,
+        task: dict[str, Any],
+        n: int,
+        meter: Meter,
+        answer: Answer,
+        broken: str | None,
+        seconds: float,
+        result: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        s = self.settings
         return {
-            "kind": "run", "setup": setup, "task": task["id"], "try": n, "version": self.setup_versions[setup], "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "model": s.model, "effort": s.choice.effort,
+            "kind": "run", "setup": setup, "task": task["id"], "try": n, "version": self.setup_versions[setup], "task_version": task_version(task), "options": self.options, "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "model": s.model, "effort": s.choice.effort,
             "score": result, "outcome": answer.outcome, "broken": broken, "stopped": meter.stopped or None, "seconds": round(seconds, 1),
             "cost": round(meter.purse.spent, 6), "usage": meter.purse.usage.__dict__, "model_calls": meter.purse.calls, "extra": answer.extra, "design": answer.design, "versions": self.versions,
         }  # fmt: skip
@@ -240,6 +277,17 @@ def choice(args: argparse.Namespace) -> ModelChoice:
         price=price,
         max_output_tokens=args.max_output_tokens,
     )
+
+
+def model_options(args: argparse.Namespace) -> str:
+    """The options that name the model and its settings, for the next command."""
+    out = [f"--model {args.model}", f"--effort {args.effort}"]
+    out += [f"--url {args.url}"] if args.url else []
+    out += [f"--key-env {args.key_env}"] if args.key_env else []
+    out += [f"--price {args.price[0]:g} {args.price[1]:g}"] if args.price else []
+    out += [f"--max-output-tokens {args.max_output_tokens}"] if args.max_output_tokens != 16000 else []
+    out += [f"--name {args.name}"] if args.name != "building" else []
+    return " ".join(out)
 
 
 def spending_limit(given: float | None) -> float:
@@ -315,9 +363,16 @@ def main(argv: list[str] | None = None) -> int:
         tasks = [json.loads((TASKS / f"{t}.json").read_text(encoding="utf8")) for t in SETS[args.set]]
         record = Record(path)
         asyncio.run(
-            Runner(record, settings, limit, args.per_run, args.minutes, args.at_once, knowledge if needs else None).run(
-                setups, tasks, args.tries
-            )
+            Runner(
+                record,
+                settings,
+                limit,
+                args.per_run,
+                args.minutes,
+                args.at_once,
+                knowledge if needs else None,
+                model_options(args),
+            ).run(setups, tasks, args.tries)
         )
         print(
             f"\n{path.relative_to(ROOT)}\nNext: uv run python -m benchmark.report {path.parent.relative_to(ROOT).as_posix()}"

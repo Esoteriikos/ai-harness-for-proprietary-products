@@ -39,6 +39,11 @@ class Price:
     output: float
     cache_read: float
     cache_write: float
+    long_from: int = 0  # some models cost more when the input is longer than this
+    long_times: float = 1
+
+    def times(self, input_tokens: int) -> float:
+        return self.long_times if self.long_from and input_tokens > self.long_from else 1
 
 
 # Read from the providers' price pages on 26 December 2026. Gemini's price is the one that applies from January 2027.
@@ -48,12 +53,23 @@ PRICES = {
     "claude-opus-5-5": Price(4, 20, 0.20, 5),
     "claude-sonnet-5-6": Price(2, 10, 0.10, 2.5),
     "claude-sonnet-5-5": Price(2, 10, 0.10, 2.5),
-    "claude-haiku-5-5": Price(0.10, 0.50, 0.01, 0.125),
+    "claude-haiku-5-5": Price(0.10, 0.50, 0.01, 0.125, 100_000, 5),
     "gpt-6.1-terra": Price(1, 5, 0.05, 1.25),
     "gpt-6-luna": Price(0.10, 0.50, 0.01, 0.125),
     "gpt-5.4-mini": Price(0.75, 4.50, 0.075, 0.75),
     "gemini-3.8-flash": Price(1.50, 7.50, 0.15, 1.50),
 }
+
+
+PICTURE = 4784  # the most tokens a picture can take, on current Claude models
+
+
+def price_of(choice: ModelChoice, provider: str, name: str) -> Price | None:
+    """The price in the config, or the known one. None when neither is there."""
+    if choice.price:
+        into, out = choice.price
+        return Price(into, out, into, into * (1.25 if provider == "anthropic" else 1))
+    return PRICES.get(name.split("/")[-1]) or (Price(0, 0, 0, 0) if provider == "private" else None)
 
 
 @dataclass(frozen=True)
@@ -73,11 +89,15 @@ class Usage:
 
     def cost(self, p: Price) -> float:
         return (
-            self.input * p.input
-            + self.output * p.output
-            + self.cache_read * p.cache_read
-            + self.cache_write * p.cache_write
-        ) / 1e6
+            (
+                self.input * p.input
+                + self.output * p.output
+                + self.cache_read * p.cache_read
+                + self.cache_write * p.cache_write
+            )
+            * p.times(self.input + self.cache_read + self.cache_write)
+            / 1e6
+        )
 
 
 @dataclass(frozen=True)
@@ -151,8 +171,9 @@ class Purse:
 
     def allow(self, price: Price, input_tokens: int, wanted: int) -> int:
         """How many tokens the next answer may have."""
-        left = self.limit - self.spent - input_tokens * max(price.input, price.cache_write) / 1e6
-        most = wanted if price.output == 0 else int(min(wanted, left * 1e6 / price.output))
+        times = price.times(input_tokens)
+        left = self.limit - self.spent - input_tokens * max(price.input, price.cache_write) * times / 1e6
+        most = wanted if price.output == 0 else int(min(wanted, left * 1e6 / price.output / times))
         if left < 0 or most < min(wanted, 1024):
             raise LimitReached(
                 f"The limit of ${self.limit:.2f} leaves too little for another answer (${self.spent:.2f} is spent).",
@@ -160,12 +181,17 @@ class Purse:
             )
         return most
 
+    def pay_for_lost(self, price: Price, input_tokens: int, most: int) -> None:
+        """Pays for an answer that never arrived in full. The provider may bill it, so the most it can be is assumed."""
+        usage = Usage(output=most, **{"cache_write" if price.cache_write > price.input else "input": input_tokens})
+        self.pay(usage, usage.cost(price))
+
     def pay(self, usage: Usage, cost: float) -> None:
         self.usage, self.spent, self.calls = self.usage + usage, self.spent + cost, self.calls + 1
 
 
 def rough_tokens(system: str, messages: list[Message], tools: list[Tool]) -> int:
-    """A high estimate of the input's size: three letters to a token, and the most a picture can take."""
+    """A high estimate of the input's size: two bytes to a token, and the most a picture can take."""
     letters = len(system) + sum(len(json.dumps(t.schema)) + len(t.description) + 60 for t in tools)
     pictures = 0
     for m in messages:
@@ -174,7 +200,8 @@ def rough_tokens(system: str, messages: list[Message], tools: list[Tool]) -> int
         )
         letters += len(json.dumps(m.raw)) if m.raw else 0
         pictures += len(m.images) + sum(len(a.images) for a in m.answers)
-    return letters // 3 + pictures * 2500
+    others = sum(len(t.encode()) - len(t) for m in messages for t in (m.text, *(a.text for a in m.answers)))
+    return (letters + others) // 2 + pictures * PICTURE
 
 
 def split(choice: ModelChoice) -> tuple[str, str]:
@@ -195,13 +222,7 @@ def connect(choice: ModelChoice) -> Model:
     provider, name = split(choice)
     key_name = choice.key_env or KEYS.get(provider, "")
     key = os.environ.get(key_name) if key_name else None
-    price = (
-        Price(choice.price[0], choice.price[1], choice.price[0], choice.price[0])
-        if choice.price
-        else PRICES.get(name.split("/")[-1])
-    )
-    if not price and provider == "private":
-        price = Price(0, 0, 0, 0)
+    price = price_of(choice, provider, name)
     if not price:
         raise ModelError(
             f"The price of `{name}` is not known, so the spending limit could not be kept.",
@@ -228,6 +249,16 @@ def _image(data: bytes) -> tuple[str, str]:
         else "image/png"
     )
     return kind, base64.b64encode(data).decode()
+
+
+def _settle(e: Exception, purse: Purse, price: Price, size: int, most: int) -> None:
+    """After a failed call: stops at a limit that the server keeps, and pays for an answer that was cut off."""
+    status = getattr(e, "status_code", None)
+    if status == 402:
+        raise LimitReached(f"The server says that the money is used up: {e}") from e
+    never_sent = "ConnectError" in type(e.__cause__).__name__ or "ConnectTimeout" in type(e.__cause__).__name__
+    if status is None and not isinstance(e, TypeError) and not never_sent:
+        purse.pay_for_lost(price, size, most)
 
 
 class Anthropic:
@@ -272,7 +303,8 @@ class Anthropic:
     async def ask(self, system: str, messages: list[Message], tools: list[Tool], purse: Purse) -> Reply:
         import anthropic
 
-        most = purse.allow(self._price, rough_tokens(system, messages, tools), self._choice.max_output_tokens)
+        size = rough_tokens(system, messages, tools)
+        most = purse.allow(self._price, size, self._choice.max_output_tokens)
         extra: dict[str, Any] = {"output_config": {"effort": self._choice.effort}} if self._choice.effort else {}
         if "haiku-4-5" not in self.name:
             extra["thinking"] = {"type": "adaptive"}
@@ -284,6 +316,9 @@ class Anthropic:
                 tools=[{"name": t.name, "description": t.description, "input_schema": t.schema} for t in tools], **extra,
             ) as stream:  # fmt: skip
                 r = await stream.get_final_message()
+        except asyncio.CancelledError:
+            purse.pay_for_lost(self._price, size, most)
+            raise
         except anthropic.AuthenticationError as e:
             raise ModelError("Anthropic refused the key.", "check the environment variable ANTHROPIC_API_KEY") from e
         except (anthropic.APIError, TypeError) as e:
@@ -292,6 +327,7 @@ class Anthropic:
                     "No key for Anthropic.",
                     "set the environment variable ANTHROPIC_API_KEY, or sign in with `ant auth login`",
                 ) from e
+            _settle(e, purse, self._price, size, most)
             raise ModelError(f"`{self.name}` did not answer: {e}") from e
         u = r.usage
         usage = Usage(
@@ -359,7 +395,8 @@ class OpenAI:
     async def ask(self, system: str, messages: list[Message], tools: list[Tool], purse: Purse) -> Reply:
         import openai
 
-        most = purse.allow(self._price, rough_tokens(system, messages, tools), self._choice.max_output_tokens)
+        size = rough_tokens(system, messages, tools)
+        most = purse.allow(self._price, size, self._choice.max_output_tokens)
         extra: dict[str, Any] = {"max_tokens" if self._provider == "private" else "max_completion_tokens": most}
         if self._choice.effort:
             extra["reasoning_effort"] = self._choice.effort
@@ -373,18 +410,24 @@ class OpenAI:
             r = await self._client.chat.completions.create(
                 model=self.name, messages=self._messages(system, messages), **extra
             )  # type: ignore[arg-type]
+        except asyncio.CancelledError:
+            purse.pay_for_lost(self._price, size, most)
+            raise
         except openai.AuthenticationError as e:
             raise ModelError(
                 f"{self._provider} refused the key.",
                 f"check the environment variable {self._choice.key_env or KEYS.get(self._provider, '')}",
             ) from e
         except openai.APIError as e:
+            _settle(e, purse, self._price, size, most)
             raise ModelError(f"`{self.name}` did not answer: {e}") from e
         if not r.choices:
             raise ModelError(f"`{self.name}` sent an empty answer.")
         c, u = r.choices[0], r.usage
-        read = (u.prompt_tokens_details.cached_tokens or 0) if u and u.prompt_tokens_details else 0
-        usage = Usage(u.prompt_tokens - read, u.completion_tokens, read) if u else Usage()
+        details = u.prompt_tokens_details if u else None
+        read = (details.cached_tokens or 0) if details else 0
+        written = getattr(details, "cache_write_tokens", None) or 0
+        usage = Usage(u.prompt_tokens - read - written, u.completion_tokens, read, written) if u else Usage()
         cost = usage.cost(self._price)
         purse.pay(usage, cost)
         if c.finish_reason == "content_filter" or getattr(c.message, "refusal", None):

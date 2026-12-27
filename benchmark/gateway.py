@@ -24,7 +24,7 @@ from starlette.routing import Route
 
 from harness.config import ModelChoice
 from harness.errors import LimitReached, ModelError
-from harness.models import KEYS, PRICES, URLS, Price, Purse, Usage, split
+from harness.models import KEYS, PICTURE, URLS, Price, Purse, Usage, price_of, split
 
 UPSTREAM = {
     "anthropic": "https://api.anthropic.com",
@@ -48,18 +48,11 @@ class Settings:
     @classmethod
     def of(cls, choice: ModelChoice) -> Settings:
         provider, model = split(choice)
-        price = (
-            Price(choice.price[0], choice.price[1], choice.price[0], choice.price[0])
-            if choice.price
-            else PRICES.get(model.split("/")[-1])
-        )
+        price = price_of(choice, provider, model)
         if price is None:
-            if provider != "private":
-                raise ModelError(
-                    f"The price of `{model}` is not known.",
-                    "give it with --price IN OUT, in US dollars per million tokens",
-                )
-            price = Price(0, 0, 0, 0)
+            raise ModelError(
+                f"The price of `{model}` is not known.", "give it with --price IN OUT, in US dollars per million tokens"
+            )
         name = choice.key_env or KEYS.get(provider, "")
         key = os.environ.get(name, "") if name else ""
         if not key and provider != "private":
@@ -78,7 +71,19 @@ class Meter:
     purse: Purse
     log: list[dict[str, Any]] = field(default_factory=list)
     stopped: str = ""
+    failed: str = ""  # why the provider did not answer the latest call, or nothing when it did
+    open_call: tuple[int, int] | None = None  # the size of a call that is still running
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+    async def settle(self, price: Price, seconds: float = 60) -> None:
+        """Waits for a call that its setup gave up on, so that its cost is known. If it takes too long, the most it can
+        have cost is assumed."""
+        try:
+            await asyncio.wait_for(self.lock.acquire(), seconds)
+            self.lock.release()
+        except TimeoutError:
+            if self.open_call:
+                self.purse.pay_for_lost(price, *self.open_call)
 
 
 class Gateway:
@@ -157,10 +162,15 @@ class Gateway:
             else:
                 url, headers = f"{s.upstream}/chat/completions", {"authorization": f"Bearer {s.key or 'none'}"}
             sent = self._http.build_request("POST", url, json=body, headers=headers)
+            meter.open_call = (size, most)
             answer = await self._http.send(sent, stream=True)
-        except BaseException:
-            if meter.lock.locked():
-                meter.lock.release()
+        except BaseException as e:
+            if meter.open_call and not isinstance(e, httpx.ConnectError | httpx.ConnectTimeout):
+                meter.purse.pay_for_lost(s.price, size, most)
+            meter.open_call, meter.failed = None, f"no connection: {type(e).__name__}"
+            meter.lock.release()
+            if isinstance(e, httpx.HTTPError):
+                return _error(502, meter.failed)
             raise
         kind = answer.headers.get("content-type", "application/json")
         kept = {k: v for k, v in answer.headers.items() if k in ("retry-after", "request-id")}
@@ -181,11 +191,21 @@ class Gateway:
             data = b"".join(parts)
             if answer.status_code < 400:
                 usage = read_usage(data, self.settings.dialect)
-                if usage is None or not whole:  # cut off before the numbers came, so assume the most it can have cost
+                if usage is None or not whole:  # cut off before the numbers came
                     usage = Usage(input=size, output=most)
-                meter.purse.pay(usage, usage.cost(self.settings.price))
+                    meter.purse.pay_for_lost(self.settings.price, size, most)
+                else:
+                    meter.purse.pay(usage, usage.cost(self.settings.price))
+                meter.failed = ""
             else:
                 usage = Usage()
+                # A refused request is the setup's doing. These are not.
+                outside = answer.status_code in (401, 403, 408, 429) or answer.status_code >= 500
+                meter.failed = (
+                    f"the provider answered {answer.status_code}: {data[:200].decode(errors='replace')}"
+                    if outside
+                    else ""
+                )
             meter.log.append(
                 {
                     "status": answer.status_code,
@@ -194,6 +214,7 @@ class Gateway:
                     "answer": data.decode(errors="replace")[-20_000:],
                 }
             )
+            meter.open_call = None
             meter.lock.release()
 
     def _same_settings(self, body: dict[str, Any]) -> None:
@@ -263,12 +284,15 @@ def pictures_as_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]
     return out
 
 
+PICTURES = ("iVBOR", "/9j/", "UklGR", "R0lGOD", "data:image")  # how PNG, JPEG, WebP and GIF begin when sent as text
+
+
 def _tokens(value: Any) -> int:
-    """A high estimate of a request's size: three letters to a token, and the most a picture can take."""
+    """A high estimate of a request's size: two bytes to a token, and the most a picture can take."""
     if isinstance(value, str):
-        return 2500 if len(value) > 2000 and " " not in value[:2000] else len(value) // 3 + 1
+        return PICTURE if value.startswith(PICTURES) else len(value.encode()) // 2 + 1
     if isinstance(value, dict):
-        return sum(_tokens(v) + len(k) // 3 + 1 for k, v in value.items())
+        return sum(_tokens(v) + len(k) // 2 + 1 for k, v in value.items())
     return sum(map(_tokens, value)) if isinstance(value, list) else 1
 
 
@@ -292,6 +316,7 @@ def read_usage(data: bytes, dialect: str) -> Usage | None:
             if isinstance(u, dict):
                 if details := u.get("prompt_tokens_details"):
                     seen["cached"] = details.get("cached_tokens") or 0
+                    seen["written"] = details.get("cache_write_tokens") or 0
                 seen |= {k: v for k, v in u.items() if isinstance(v, int)}
     if dialect == "anthropic":
         if "output_tokens" not in seen:
@@ -304,4 +329,5 @@ def read_usage(data: bytes, dialect: str) -> Usage | None:
         )
     if "completion_tokens" not in seen:
         return None
-    return Usage(seen.get("prompt_tokens", 0) - seen.get("cached", 0), seen["completion_tokens"], seen.get("cached", 0))
+    cached, written = seen.get("cached", 0), seen.get("written", 0)
+    return Usage(seen.get("prompt_tokens", 0) - cached - written, seen["completion_tokens"], cached, written)

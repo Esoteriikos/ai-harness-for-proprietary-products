@@ -11,13 +11,15 @@ from benchmark.runs import SETS
 
 
 def row(setup: str, task: str, n: int, ok: bool, cost: float = 0.1, **more: Any) -> dict[str, Any]:
-    score = {"correct": ok, "unwanted": [] if ok else ["x"], "broken_rules": [], "unmet": []}
+    score = {"correct": ok, "unwanted": [] if ok else ["x"], "broken_rules": [], "unmet": [], "error": None}
     base = {
         "kind": "run",
         "setup": setup,
         "task": task,
         "try": n,
         "version": "v1",
+        "task_version": "t1",
+        "options": "--model openai --effort low",
         "model": "m",
         "effort": "medium",
         "score": score,
@@ -75,4 +77,4 @@ def test_the_report_reads_well_and_names_the_next_command(tmp_path: Path, capsys
     assert "| E. This harness | 30 | 100% (72% to 100%) | 10 of 10 tasks |" in out
     assert "E against D: +67 points (+67 to +67) on 10 tasks, clear" in out
     assert "Learning the product once cost $1.25" in out
-    assert "benchmark.runs building --setups C,D,E --limit" in out
+    assert "benchmark.runs building --model openai --effort low --setups C,D,E --limit" in out

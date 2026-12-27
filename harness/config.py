@@ -67,7 +67,10 @@ class ProductPart(Part):
     @field_validator("command", mode="before")
     @classmethod
     def _split(cls, v: Any) -> Any:
-        return shlex.split(v, posix=os.name != "nt") if isinstance(v, str) else v
+        if not isinstance(v, str):
+            return v
+        # Where paths have backslashes, these must not be read as escapes.
+        return shlex.split(v) if os.name != "nt" else [part.strip("\"'") for part in shlex.split(v, posix=False)]
 
     @field_validator("draft", mode="before")
     @classmethod

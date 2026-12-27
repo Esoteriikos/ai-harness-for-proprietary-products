@@ -11,7 +11,7 @@ from pathlib import Path
 from deepagents.backends.protocol import ExecuteResponse, FileDownloadResponse, FileUploadResponse
 from deepagents.backends.sandbox import BaseSandbox
 
-from harness.errors import HarnessError
+from ..setups.common import NoSandbox
 
 IMAGE = "ai-harness-sandbox:1"
 LONGEST = 60_000
@@ -29,9 +29,9 @@ def build_image() -> None:
             timeout=600,
         )
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise HarnessError("Docker does not answer.", "start Docker, or leave setup D out") from e
+        raise NoSandbox("Docker does not answer.", "start Docker, or leave setup D out") from e
     if done.returncode:
-        raise HarnessError(f"The sandbox image could not be built: {done.stderr[-500:]}")
+        raise NoSandbox(f"The sandbox image could not be built: {done.stderr[-500:]}")
 
 
 class DockerSandbox(BaseSandbox):
@@ -63,7 +63,7 @@ class DockerSandbox(BaseSandbox):
             timeout=120,
         )
         if done.returncode:
-            raise HarnessError(f"The sandbox did not start: {done.stderr[-500:]}")
+            raise NoSandbox(f"The sandbox did not start: {done.stderr[-500:]}")
         return self
 
     def __exit__(self, *_: object) -> None:

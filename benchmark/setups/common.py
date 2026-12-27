@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from harness.config import Config, load
+from harness.errors import HarnessError
 
 from ..guard import ROOT
 
@@ -19,6 +20,14 @@ ANSWER = """When you are done, end your last message with one line:
 RESULT: done
 If the rules or the limit make the request impossible, leave the design as it was and end with this line instead:
 RESULT: impossible - the reason"""
+
+
+class SetupError(Exception):
+    """A setup stopped by itself. That counts as its answer."""
+
+
+class NoSandbox(HarnessError):
+    """Docker did not do its part, which says nothing about the setup."""
 
 
 @dataclass

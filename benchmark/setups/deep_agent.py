@@ -108,10 +108,6 @@ async def run(job: Job, images: tuple[bytes, ...]) -> Answer:
                         text = m.text
             except TimeoutError:
                 status = "out of time"
-            except Exception as e:
-                if "limit" not in str(e).lower():
-                    raise
-                status = f"stopped: {e}"[:200]
             return Answer(read_result(text), job.design(), text, {"status": status, "steps": steps})
         finally:
             await link.close()

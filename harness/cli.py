@@ -70,6 +70,9 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("session")
     p = command("undo", _undo, "Take back the last accepted change to a document, exactly.")
     p.add_argument("--document", "-d")
+    p.add_argument(
+        "--interrupted", action="store_true", help="put back the version from before a write that was cut off"
+    )
     command("sessions", _sessions, "List requests and what became of them.")
     return top
 
@@ -199,7 +202,7 @@ async def _undo(args: argparse.Namespace) -> int:
     config, store = _open(args)
     async with Product(config) as product:
         document = args.document or await product.default_document()
-        await drafts.undo(product, store, document)
+        await drafts.undo(product, store, document, args.interrupted)
     print(f"`{document}` is exactly as it was before the last accepted change.")
     return 0
 

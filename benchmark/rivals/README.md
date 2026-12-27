@@ -25,4 +25,4 @@ Every setup gets the same task text and sketch, the same docs, the same product 
 | Prompt caching is switched on for every setup | all | CopilotKit does not ask for it, and would pay several times as much for the same work |
 | Forced tool calls become free ones, and sampling settings are dropped | all | Current Claude models refuse them. Libraries that still send them would fail for a reason that has nothing to do with the setup |
 
-A setup's version is a fingerprint of its code, prompts, docs and knowledge. When any of them changes, its runs are done again and the old ones are left out of the comparison.
+A setup's version is a fingerprint of its code, prompts, docs, knowledge and settings. When any of them changes, its runs are done again and the old ones are left out of the comparison.

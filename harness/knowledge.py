@@ -37,12 +37,12 @@ def learned(config: Config) -> dict[str, Any]:
 def render_learned(known: dict[str, Any]) -> str:
     """The learned facts as the AI reads them: where the docs are wrong first, then what is confirmed, then real calls."""
     facts = known.get("facts", [])
-    wrong = [f for f in facts if f["status"] == "contradicted" and f["source"] == "docs"]
+    wrong = [f for f in facts if f["truth"] and f["source"] == "docs"]
     new = [f for f in facts if f["source"] != "docs" and (f["status"] == "confirmed" or f["truth"])]
-    unsure = [f for f in facts if f["status"] == "unknown"]
+    unsure = [f for f in facts if f["status"] == "unknown" or (f["status"] == "contradicted" and not f["truth"])]
     parts = []
     if wrong:
-        lines = [f"- {f['about']}: {f['truth'] or 'this is not so.'} (The docs say: {f['claim']})" for f in wrong]
+        lines = [f"- {f['about']}: {f['truth']} (The docs say: {f['claim']})" for f in wrong]
         parts.append("The docs are wrong here. Trying it showed:\n" + "\n".join(lines))
     if new:
         parts.append(

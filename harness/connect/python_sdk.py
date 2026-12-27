@@ -12,6 +12,7 @@ import importlib
 import inspect
 import json
 import sys
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -103,7 +104,7 @@ class PythonConnection:
             self._module.store(doc_id, value)
 
     def _copy(self, document_id: str) -> str:
-        new = f"{document_id}-draft-{len(self._drafts) + 1}"
+        new = f"{document_id}-draft-{uuid.uuid4().hex[:10]}"
         self._drafts[new] = copy.deepcopy(self._get(document_id))
         return new
 
@@ -111,10 +112,7 @@ class PythonConnection:
         return json.dumps(self._get(document_id), sort_keys=True)
 
     def _restore(self, document_id: str, text: str) -> None:
-        if "-draft-" in document_id:
-            self._drafts[document_id] = json.loads(text)
-        else:
-            self._put(document_id, json.loads(text))
+        self._put(document_id, json.loads(text))
 
     def _discard(self, document_id: str) -> None:
         self._drafts.pop(document_id, None)

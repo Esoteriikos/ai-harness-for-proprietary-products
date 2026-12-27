@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS step (
   draft TEXT, at REAL NOT NULL, PRIMARY KEY (session, n));
 CREATE TABLE IF NOT EXISTS accepted (
   id TEXT PRIMARY KEY, session TEXT NOT NULL, document TEXT NOT NULL, before TEXT NOT NULL, after TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('writing', 'done', 'undoing', 'undone')), at REAL NOT NULL);
+  status TEXT NOT NULL CHECK (status IN ('writing', 'done', 'undoing', 'undone', 'unsure')), at REAL NOT NULL);
 """
 
 

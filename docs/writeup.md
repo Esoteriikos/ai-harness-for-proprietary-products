@@ -20,7 +20,7 @@ What is added here is the combination: test what the docs claim, keep the eviden
 
 A draft is a copy that the product itself makes. The harness needs only four things from a product: read, copy, save and restore. With them it can promise that the real document changes in one step or not at all.
 
-Accepting records the old and the new text first, then writes, then reads back. A crash at any point leaves a record from which the next start finishes or takes back the write. Undo is the same step in the other direction. Both refuse when a person changed the document in between.
+Accepting records the old and the new text first, then writes, then reads back. After a crash the next start compares the document with both texts and settles the record. If the document is neither, someone may have worked on it since, so it stays as it is, the harness says so, and the old version can still be put back. Undo is the same step in the other direction. Both refuse when a person changed the document in between.
 
 *Rejected: undoing by running opposite actions.* It needs an opposite for every action, and products have side effects that no one listed. Saved text needs neither.
 
@@ -34,7 +34,7 @@ The model reads the docs and writes down statements: about units, directions, de
 
 *Rejected: keeping only rewritten docs.* A rewritten text cannot be checked later. Facts with their experiments can, and they can be tested again when the product changes.
 
-A statement that fails is not simply marked as wrong. The model has to say what is true instead and show it with a second experiment on other numbers, because a correction that fits one case may be an accident.
+A statement that fails is not simply marked as wrong. The model has to say what is true instead and show it with a second experiment on other numbers, because a correction that fits one case may be an accident. Without such a correction the AI is told only that the point is not settled. An experiment whose query finds nothing settles nothing either: it is more likely a slip in the query than news about the product.
 
 ### The loop
 
