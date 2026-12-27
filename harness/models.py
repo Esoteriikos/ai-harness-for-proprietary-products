@@ -140,6 +140,7 @@ class Model(Protocol):
     sees_images: bool
 
     async def ask(self, system: str, messages: list[Message], tools: list[Tool], purse: Purse) -> Reply: ...
+    async def close(self) -> None: ...
 
 
 class Purse:
@@ -211,7 +212,8 @@ def connect(choice: ModelChoice) -> Model:
     if choice.key_env and not key:
         raise ModelError(f"The environment variable {choice.key_env} is not set.")
     if provider == "anthropic":
-        return Anthropic(name, choice, price, key)
+        # A key that belongs to the provider is not sent to another address.
+        return Anthropic(name, choice, price, (key if choice.key_env else "none") if choice.url else key)
     return OpenAI(name, choice, price, key or "none", choice.url or URLS.get(provider), provider)
 
 
@@ -240,6 +242,9 @@ class Anthropic:
             raise ModelError(
                 f"No way to sign in to Anthropic: {e}", "set the environment variable ANTHROPIC_API_KEY"
             ) from e
+
+    async def close(self) -> None:
+        await self._client.close()
 
     def _content(self, m: Message) -> list[dict[str, Any]]:
         def picture(i: bytes) -> dict[str, Any]:
@@ -282,6 +287,11 @@ class Anthropic:
         except anthropic.AuthenticationError as e:
             raise ModelError("Anthropic refused the key.", "check the environment variable ANTHROPIC_API_KEY") from e
         except (anthropic.APIError, TypeError) as e:
+            if "authentication method" in str(e):
+                raise ModelError(
+                    "No key for Anthropic.",
+                    "set the environment variable ANTHROPIC_API_KEY, or sign in with `ant auth login`",
+                ) from e
             raise ModelError(f"`{self.name}` did not answer: {e}") from e
         u = r.usage
         usage = Usage(
@@ -309,6 +319,9 @@ class OpenAI:
         self.name, self._choice, self._price, self._provider = name, choice, price, provider
         self.sees_images = choice.sees_images if choice.sees_images is not None else provider != "private"
         self._client = AsyncOpenAI(api_key=key, base_url=url, max_retries=4)
+
+    async def close(self) -> None:
+        await self._client.close()
 
     def _messages(self, system: str, messages: list[Message]) -> list[dict[str, Any]]:
         def parts(text: str, images: list[bytes]) -> list[dict[str, Any]]:
